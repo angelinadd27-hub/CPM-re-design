@@ -15,6 +15,19 @@
   /* Реальные описания, характеристики и фото с сайта */
   ITEMS.forEach((i) => { const d = DESC[i.id]; if (!d) return; if (d.specs.length) i.specs = d.specs; i.text = d.text; if (d.photos.length) i.photos = d.photos; });
   AUCTIONS.forEach((a) => { const d = DESC[a.id]; if (d) a.text = d.text; a.photos = d && d.photos.length ? [a.img].concat(d.photos.slice(1, 5)) : [a.img]; a.specs = (d && d.specs) || []; });
+  // Локальные примеры для подгрузки нескольких рядов без запросов к рабочему каталогу.
+  const FEED_LOTS = ITEMS.filter(item => item.top === 'Варгеймы').map((item, index) => ({
+    ...item, id: `lot-demo-${item.id}`, bids: index % 4, hours: 10 + index * 6,
+  }));
+  // Дополнительные позиции одного продавца для демонстрации коллажа в заказах.
+  const ORDER_DEMO_ITEMS = [
+    ['strudd', 'strudd-alt', 'Strudd Panzermensh · вариант с молотом', 1],
+    ['prisoners', 'prisoners-alt', 'Prisoners · одиночная модель', 1],
+    ['prisoners', 'prisoners-alt-2', 'Prisoners · второй вариант', 2],
+  ].map(([source, id, title, photo]) => {
+    const item = ITEMS.find(i => i.id === source);
+    return { ...item, id, title, img: item.photos[photo] || item.img };
+  });
 
   const FILTERS = [
     { k: 'orig', t: 'Оригинальность', spec: 'Оригинальность', o: ['оригинал', 'литье', '3д печать', 'скан', 'прочее'] },
@@ -34,14 +47,17 @@
   const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; if (m > 10 && m < 20) return c; if (d === 1) return a; if (d > 1 && d < 5) return b; return c; };
-  const byId = (id) => ITEMS.find((i) => i.id === id) || wonLot(id);
+  const byId = (id) => ITEMS.find((i) => i.id === id) || ORDER_DEMO_ITEMS.find(i => i.id === id) || wonLot(id);
   const ownAuction = () => { const b = ITEMS.find((i) => i.id === 'strudd'); return Object.assign({}, b, { id: 'a-own', title: 'Strudd Panzermensh, расписанная модель', price: 2500, bids: 3, hours: 30 }); }; // пример
-  const byAny = (id) => byId(id) || AUCTIONS.find((a) => a.id === id) || (id === 'a-own' ? ownAuction() : undefined);
-  function wonLot(id) { const w = S.won && S.won[id]; if (!w) return undefined; const a = AUCTIONS.find((x) => x.id === id); return Object.assign({}, a, { price: w.price, stock: 1, lot: true, specs: [], crumbs: [] }); }
+  const auctionById = id => AUCTIONS.find(a => a.id === id) || FEED_LOTS.find(a => a.id === id) || (id === 'a-own' ? ownAuction() : undefined);
+  const byAny = (id) => byId(id) || auctionById(id);
+  function wonLot(id) { const w = S.won && S.won[id]; if (!w) return undefined; return Object.assign({}, auctionById(id), { price: w.price, stock: 1, lot: true, specs: [], crumbs: [] }); }
   function winLot(id, price) { S.won = S.won || {}; S.won[id] = { price, end: Date.now() + 47.9 * 3600000 }; if (!S.cart.some((c) => c.id === id)) S.cart.push({ id, qty: 1, on: true }); }
   const spec = (o, k) => { const r = (o.specs || []).find((x) => x[0] === k); return r ? r[1] : ''; };
   const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const dateStr = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const dateOnly = (time) => { const d = new Date(time); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+  const dateKey = (time) => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 
   const PATHS = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -59,6 +75,7 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/>',
     alert: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>',
     mail: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m2 7 10 7 10-7"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     pin: '<path d="M12 22s8-6.5 8-13a8 8 0 1 0-16 0c0 6.5 8 13 8 13Z"/><circle cx="12" cy="9" r="3"/>',
     card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
     filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
@@ -74,6 +91,7 @@
     clip: '<path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10 18a1.7 1.7 0 0 1-2.3-2.3L15 8.5"/>',
     gavel: '<path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>',
   };
   const STAR = '<svg class="i fill star" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>';
   const ic = (name, size = 20, cls = '') => `<svg class="i ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -81,7 +99,11 @@
   /* Неразрывный пробел после предлогов и союзов, правило из CONTEXT.md */
   const SHORT = 'а|в|во|и|к|ко|о|об|обо|от|ото|до|по|за|из|изо|на|над|не|ни|но|под|при|про|с|со|у|для|без|или|что|чтобы|как|да|если|когда|перед|через|после|либо|то';
   const NB = new RegExp(`(^|[\\s(«—–-])(${SHORT})\\s+`, 'gi');
-  const nbText = (s) => s.replace(NB, '$1$2 ').replace(NB, '$1$2 ');
+  const dateWords = new RegExp(`(\\d{1,2})[   ]+(${MONTHS.join('|')})(?:[   ]+(\\d{4})(?!\\d))?(?:,[   ]*(\\d{1,2}:\\d{2}))?`, 'gi');
+  const amountUnits = /(\d)[   ]+(₽|%|шт\.|ч(?:ас(?:а|ов)?)?|д(?:ень|ня|ней)|мин(?:ут(?:а|ы)?)?)(?=$|[\s.,;:!?»])/gi;
+  const nbText = (s) => s.replace(NB, '$1$2 ').replace(NB, '$1$2 ')
+    .replace(dateWords, (_, day, month, year, time) => `${day} ${month}${year ? ` ${year}` : ''}${time ? `, ${time}` : ''}`)
+    .replace(amountUnits, '$1 $2');
   function typo(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
     const list = []; while (w.nextNode()) list.push(w.currentNode);
@@ -93,7 +115,7 @@
   const DEFCAT = () => ({ tab: 'all', node: null, tag: '', sort: 'new', per: 24, q: '', min: '', max: '', country: 'Все', city: 'Все', f: {}, view: 'two' });
   const DEF = () => ({
     cart: [], favs: [], viewed: [], lang: 'RUS', cur: 'RUB',
-    form: {}, co: { city: '', cityTxt: '', dl: {}, pay: {}, safe: {}, pvz: {}, comment: {}, promo: {}, certificates: [] },
+    form: {}, co: { city: '', cityTxt: '', dl: {}, pay: {}, pvz: {}, comment: {}, promo: {}, certificates: [] },
     flags: { emailExists: false, autoConfirm: false, fail: 'none', itemOut: false, partial: false, minSum: false, soldOut: false, role: 'guest' },
     comments: {},
     cat: DEFCAT(), orders: null, banner: null, notice: null,
@@ -108,17 +130,16 @@
   }
   S.co.certificates = [...new Set(S.co.certificates.concat(S.co.cert || []).filter(Boolean))];
   delete S.co.cert;
-  for (const [sid, method] of Object.entries(S.co.pay)) {
-    if (method === 'safe') {
-      S.co.safe[sid] ??= true;
-      S.co.pay[sid] = 'card';
-    }
-    if (method === 'cash') S.co.safe[sid] = false;
+  for (const [sid, enabled] of Object.entries(S.co.safe || {})) {
+    if (enabled && S.co.pay[sid] !== 'cash') S.co.pay[sid] = 'safe';
   }
+  delete S.co.safe;
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* пропускаем */ } };
 
   const ui = { menu: false, l1: 0, l2: null, mmMore: {}, drawer: false, dr: [], modal: null, photo: 0, tab: 'desc', descOpen: false, lb: null, toast: null, opened: {}, cityOpen: false, touched: {}, submitted: false, loading: false, qty: 1, tagsOpen: false, relOff: {}, homeTab: 'Все', footOpen: {}, clamp: {}, crumbs: false, revSort: 'new', coStep: 1, codeDraft: '', codeError: '', chooseSeller: false, codeStatus: '' };
   const catalogDesktop = window.matchMedia('(min-width: 1024px)');
+  const compactOrderFilters = window.matchMedia('(max-width: 639px)');
+  const orderSearchPlaceholder = () => compactOrderFilters.matches ? 'Поиск' : 'Номер, товар или продавец';
   const mobileFilterSections = {};
   let toastT = null;
 
@@ -127,6 +148,11 @@
   const SAFE_FEE = 0.05;
   const sellerSafe = (s) => !!(s.safe || s.pro);
   const safeFee = (sum) => Math.ceil(sum * SAFE_FEE);
+  const payOptions = (g) => g.seller.pay.filter(p => p !== 'cash' || S.co.dl[g.sid] === 'pickup').concat(sellerSafe(g.seller) ? ['safe'] : []);
+  const selectedPay = (g) => {
+    const options = payOptions(g);
+    return options.includes(S.co.pay[g.sid]) ? S.co.pay[g.sid] : options[0];
+  };
 
   /* ---------- Роли: вход и отношение к лоту. Роль определяется по лоту, а не по аккаунту ---------- */
   const OWN_SELLER = 'pocket';
@@ -231,14 +257,14 @@
     per(v) { S.cat.per = +v; },
     country(v) { pend('.cat-side [data-dd=country]'); S.cat.country = v; },
     city(v) { pend('.cat-side [data-dd=city]'); S.cat.city = v; },
-    lkSt(v) { ui.lkF = Object.assign({}, ui.lkF, { st: v }); },
-    lkPay(v) { ui.lkF = Object.assign({}, ui.lkF, { pay: v }); },
-    lkDl(v) { ui.lkF = Object.assign({}, ui.lkF, { dl: v }); },
-    lkSort(v) { ui.lkF = Object.assign({}, ui.lkF, { sort: v }); },
+    lkSt(v) { setLkFilters('orders', { st: v }); },
+    lkPay(v) { setLkFilters('orders', { pay: v }); },
+    lkDl(v) { setLkFilters('orders', { dl: v }); },
+    lkSort(v) { setLkFilters('orders', { sort: v }); },
     lang(v) { S.lang = v; toast('Смена языка в прототипе только показывается'); },
     cur(v) { S.cur = v; toast('Смена валюты в прототипе только показывается'); },
     rev(v) { ui.revSort = v; },
-    bidRes(v) { ui.bidRes = v; },
+    bidRes(v) { setLkFilters('auctions', { result: v }); },
   };
   const closeDD = () => document.querySelectorAll('.dd-menu:not([hidden])').forEach((m) => { m.hidden = true; const b = m.parentNode.querySelector('[data-dd-toggle]'); if (b) b.setAttribute('aria-expanded', 'false'); });
 
@@ -415,18 +441,23 @@
   /* ---------- Карточки в списках ---------- */
   const cardList = (id) => { const o = byAny(id); return (o.photos && o.photos.length ? [o.img].concat(o.photos.slice(1)) : [o.img]).slice(0, 5); };
   const swap = (o) => { const n = cardList(o.id).length; return { attr: n > 1 ? `data-swap="${o.id}"` : '', dots: n > 1 ? `<span class="pc-dots">${Array.from({ length: n }, (_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span>` : '' }; };
-  const sellerName = (s) => `<span class="pc-sn">${esc(s.name)}<span class="pc-city">, г. ${esc(s.city)}</span></span>`;
+  const sellerName = (s) => `<span class="pc-sn">${esc(s.name)}</span>`;
   const revCount = (n) => `<span class="pc-rev" aria-label="${n} ${plural(n, 'отзыв', 'отзыва', 'отзывов')}">${ic('chat', 14)}<span>${n} ${plural(n, 'отзыв', 'отзыва', 'отзывов')}</span></span>`;
   const sellerRate = (s) => (s.reviews ? `<span class="pc-rate">${STAR}<b>${s.rating.toFixed(2)}</b>${revCount(s.reviews)}</span>` : '<span class="pc-rate"><span>Новый продавец</span></span>');
-  const badgeList = (it) => { const v = SELLERS[it.seller]; const b = []; if (v.freeFrom) b.push({ k: 'free', i: 'truck', t: `Бесплатная доставка от ${fmt(v.freeFrom)}`, s: `0 ₽ от ${fmt(v.freeFrom)}` }); if (sellerSafe(v)) b.push({ k: 'safe', i: 'shield', t: 'Безопасная сделка', s: 'Безопасная сделка' }); return b; };
-  const bdgTag = (b) => `<span class="bdg ${b.k}">${ic(b.i, 14)}<span class="bdg-l">${b.t}</span><span class="bdg-s">${b.s}</span></span>`;
+  const badgeList = (it) => {
+    const seller = SELLERS[it.seller]; const badges = [];
+    if (seller.freeFrom) badges.push({ k: 'free', i: 'truck', t: `Бесплатная доставка от ${fmt(seller.freeFrom)}`, s: `0 ₽ от ${fmt(seller.freeFrom)}`, note: `Доставка будет бесплатной, если заказать у этого продавца на ${fmt(seller.freeFrom)} или больше` });
+    if (sellerSafe(seller)) badges.push({ k: 'safe', i: 'shield', t: 'Безопасная сделка', s: 'Безопасная сделка', note: 'Деньги хранятся у сервиса. Продавец получит их после того, как вы подтвердите получение заказа' });
+    return badges;
+  };
+  const bdgTag = (b) => `<button type="button" class="bdg ${b.k}" data-act="badgeTip" aria-label="${b.t}" aria-describedby="buy-tip-${b.k}">${ic(b.i, 14)}<span class="bdg-l">${b.t}</span><span class="bdg-s">${b.s}</span></button><span class="buy-tip" id="buy-tip-${b.k}" role="tooltip">${b.note}</span>`;
   /* 25. Количество появляется вместо кнопки, при нуле кнопка возвращается */
   const qtyStep = (it, c, cls) => `<div class="step ${cls}" aria-label="Количество"><button data-act="cartQty" data-id="${it.id}" data-d="-1" aria-label="Меньше">${ic('minus', 16)}</button><input class="step-i" inputmode="numeric" aria-label="Количество" data-lineqty="${it.id}" value="${c.qty}"><button data-act="cartQty" data-id="${it.id}" data-d="1" ${c.qty >= it.stock ? 'disabled' : ''} aria-label="Больше">${ic('plus', 16)}</button></div>`;
   const ownEdit = (cls) => `<button type="button" class="btn ${cls}" data-act="soon" data-text="Редактирование объявления это блок продажи, соберём его отдельно"><span>Редактировать</span></button>`;
   const heart = (id, fav) => `<button class="pc-heart ${fav ? 'fav-on' : ''}" data-act="fav" data-id="${id}" aria-label="В избранное" aria-pressed="${fav}">${ic('heart', 20)}</button>`;
   function pcard(it, mini) {
     const s = SELLERS[it.seller]; const fav = S.favs.includes(it.id); const g = swap(it); const c = inCart(it.id);
-    return `<article class="pc">
+    return `<article class="pc" data-item="${it.id}">
       <div class="pc-media" ${g.attr}>
         <a href="#/item/${it.id}" class="pc-img"><img loading="lazy" src="${it.img}" alt="${esc(it.title)}"></a>
         ${g.dots}
@@ -447,25 +478,27 @@
     </article>`;
   }
   const URGENT_MS = 2 * 3600000;
+  function auctionTimer(end) {
+    const urgent = end - Date.now() <= URGENT_MS;
+    return `<span class="pc-timer ${urgent ? 'urgent' : ''}" aria-label="До конца торгов">${ic('gavel', 16)}<span data-end="${end}"></span></span>`;
+  }
   function acard(a) {
     const s = SELLERS[a.seller]; const fav = S.favs.includes(a.id); const g = swap(a);
-    const end = T0 + a.hours * 3600000; const urgent = end - Date.now() <= URGENT_MS;
-    return `<article class="pc">
+    const end = T0 + a.hours * 3600000;
+    return `<article class="pc pc-lot">
       <div class="pc-media" ${g.attr}>
         <a href="#/lot/${a.id}" class="pc-img"><img loading="lazy" src="${a.img}" alt="${esc(a.title)}"></a>
-        <span class="pc-timer ${urgent ? 'urgent' : ''}"><span class="tip down" data-tip="Аукцион" tabindex="0">${ic('gavel', 16)}</span><span data-end="${end}"></span></span>
+        ${auctionTimer(end)}
         ${g.dots}
       </div>
       <div class="pc-body">
-        <div class="pc-buy">
-          <a href="#/lot/${a.id}" class="pc-price">${fmt(lotInfo(a).price)}</a>
-          <div class="pc-btns">${heart(a.id, fav)}<a class="btn primary sm pc-add wide" href="#/lot/${a.id}"><span class="lab-long">Сделать ставку</span><span class="lab-short">Ставка</span></a></div>
-        </div>
+        <a href="#/lot/${a.id}" class="pc-price">${fmt(lotInfo(a).price)}</a>
         <a href="#/lot/${a.id}" class="pc-link">
           <span class="pc-sub">${a.bids ? `${a.bids} ${plural(a.bids, 'ставка', 'ставки', 'ставок')}` : 'Ставок пока нет'}</span>
           <span class="pc-title">${esc(a.title)}</span>
           ${sellerName(s)}${sellerRate(s)}
         </a>
+        <div class="pc-btns">${heart(a.id, fav)}<a class="btn primary sm pc-add wide" href="#/lot/${a.id}"><span class="lab-long">Сделать ставку</span><span class="lab-short">Ставка</span></a></div>
       </div>
     </article>`;
   }
@@ -783,7 +816,7 @@
       <div class="buy-price">
         <div class="price-big">${fmt(it.price)}</div>
         ${out ? `<span class="stock no">${ic('x', 16)}Нет в наличии</span>` : `<span class="stock">${ic('check', 16)}${stockTxt(it)}</span>`}
-        ${!out && badgeList(it).length ? `<div class="buy-badges">${badgeList(it).map(bdgTag).join('')}</div>` : ''}
+        ${!out && badgeList(it).length ? `<div class="buy-badges">${badgeList(it).map(b => `<span class="buy-tip-wrap">${bdgTag(b)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="hide-m-cta">
         ${isOwn(it) ? `<div class="buy-cta">${ownEdit('secondary lg')}</div>`
@@ -867,7 +900,7 @@
   }
   function pageItem(r) {
     const it = byId(r.id) || ITEMS[0];
-    const s = SELLERS[it.seller]; const revs = REVIEWS[it.seller] || [];
+    const s = SELLERS[it.seller]; const revs = it.reviews || [];
     const tabs = [['desc', 'Описание']].concat(it.specs.length ? [['specs', 'Характеристики']] : [], [['talk', 'Обсуждение', 0], ['reviews', 'Отзывы о товаре', revs.length]]);
     const sameCategory = ITEMS.filter((i) => i.id !== it.id && i.top === it.top).map((i) => i.id);
     const similar = [...new Set([...sameCategory, 'arkham', 'zombicide'])].filter((id) => id !== it.id).slice(0, 4).map(byId);
@@ -891,7 +924,7 @@
     } else {
       const neg = revs.filter((v) => !v.good).length;
       const avg = revs.reduce((n, v) => n + (v.good ? 5 : 1), 0) / (revs.length || 1);
-      tabBody = revs.length ? reviewsBody(revs, revSummary({ rating: avg, reviews: revs.length, neg }), '') : '<p class="c2">Отзывов о\u00a0товаре пока нет</p>';
+      tabBody = revs.length ? reviewsBody(revs, revSummary({ rating: avg, reviews: revs.length, neg }), '') : `<p class="c2">Отзывов о товаре пока нет</p>${SELLERS[it.seller].reviews ? `<a class="btn secondary sm item-seller-reviews" href="#/reviews/${it.seller}">Отзывы о продавце</a>` : ''}`;
     }
     return tabBody;
   }
@@ -953,13 +986,32 @@
   function viewedBlock(exclude) {
     const seen = S.viewed.filter((id) => !exclude.includes(id));
     const pool = ['prisoners', 'lutazy', 'warriors', 'zeratul'].concat(ITEMS.map((i) => i.id)).filter((id) => !exclude.includes(id) && !REC_IDS.includes(id));
-    const ids = seen.concat(pool).filter((id, i, a) => a.indexOf(id) === i).slice(0, 8);
-    const open = ui.viewedMore;
-    return `<section class="sec"><div class="sec-hd"><h2 class="h2">Вы смотрели</h2></div><div class="${open ? 'grid' : 'scroller'}">${ids.slice(0, open ? 8 : 4).map((id) => pcard(byId(id))).join('')}</div>${ids.length > 4 ? `<div class="sec-more"><button class="btn secondary" data-act="viewedT">${open ? 'Свернуть' : 'Показать ещё'}</button></div>` : ''}</section>`;
+    const ids = [...new Set(seen.concat(pool))].filter(id => byId(id));
+    return cartRail('Вы смотрели', 'viewed', ids);
+  }
+  function cartRail(title, kind, ids) {
+    if (!ids.length) return '';
+    const previous = Array.from(appEl.querySelectorAll('.cart-' + kind + ' > [data-item]'), card => card.dataset.item);
+    const ordered = previous.length === ids.length && previous.every(id => ids.includes(id)) ? previous : ids;
+    const button = (direction, icon, label) => `<button class="icon-btn line" aria-label="${label}" data-act="viewedScroll" data-d="${direction}">${ic(icon, 16)}</button>`;
+    return `<section class="sec" aria-labelledby="${kind}-title"><div class="sec-hd"><h2 class="h2" id="${kind}-title">${title}</h2><div class="row">${button(-1, 'left', 'Листать влево')}${button(1, 'right', 'Листать вправо')}</div></div><div class="scroller cart-rail cart-${kind}" tabindex="0" aria-labelledby="${kind}-title">${ordered.map(id => pcard(byId(id))).join('')}</div></section>`;
+  }
+  function viewedStep(list) {
+    const [first, second] = list.children;
+    return second ? second.offsetLeft - first.offsetLeft : 0;
+  }
+  function rotateViewed(list, direction) {
+    if (list.scrollWidth <= list.clientWidth) return;
+    const step = viewedStep(list);
+    const left = list.scrollLeft;
+    if (direction > 0) list.append(list.firstElementChild);
+    else list.prepend(list.lastElementChild);
+    list.scrollTo({ left: left - direction * step, behavior: 'instant' });
   }
   function recsBlock(exclude, title) {
-    const ids = REC_IDS.filter((id) => !exclude.includes(id) && !S.viewed.slice(0, 4).includes(id)).slice(0, 4);
-    return `<section class="sec"><div class="sec-hd"><h2 class="h2">${title || 'Может понравиться'}</h2></div><div class="scroller">${ids.map((id) => pcard(byId(id))).join('')}</div></section>`;
+    const pool = [...new Set(REC_IDS.concat(ITEMS.map(item => item.id)))];
+    const ids = pool.filter(id => !exclude.includes(id) && !S.viewed.slice(0, 4).includes(id));
+    return cartRail(title || 'Может понравиться', 'recs', ids);
   }
   function cartCta(blocked, anyOut, minBad) {
     if (!blocked) return '<a class="btn primary lg block cart-summary-cta" href="#/checkout">Перейти к оформлению</a>';
@@ -1111,13 +1163,12 @@
     });
   }
   function protectedOrder(g) {
-    return S.co.pay[g.sid] !== 'cash' && sellerSafe(g.seller) && !!S.co.safe[g.sid];
+    return selectedPay(g) === 'safe';
   }
   function safeSwitch(g, cartFee) {
-    if (!sellerSafe(g.seller) || S.co.pay[g.sid] === 'cash') return '';
-    const inCart = cartFee !== undefined;
+    if (!sellerSafe(g.seller)) return '';
     const hintId = `safe-hint-${g.sid}`;
-    return `<label class="safe-option${inCart ? ' cart-safe' : ''}">${inCart ? ic('shield', 20) : ''}<span><strong>Безопасная сделка</strong><small id="${hintId}">${PAYWAY.safe.note}${inCart ? ': ' + fmt(cartFee) : ''}</small></span><input type="checkbox" role="switch" aria-label="Безопасная сделка" aria-describedby="${hintId}" data-act-chg="safe" data-s="${g.sid}" ${protectedOrder(g) ? 'checked' : ''}></label>`;
+    return `<label class="safe-option cart-safe">${ic('shield', 20)}<span><strong>Безопасная сделка</strong><small id="${hintId}">${PAYWAY.safe.note}: ${fmt(cartFee)}</small></span><input type="checkbox" role="switch" aria-label="Безопасная сделка" aria-describedby="${hintId}" data-act-chg="safe" data-s="${g.sid}" ${protectedOrder(g) ? 'checked' : ''}></label>`;
   }
   const grand = () => checkoutPrices().reduce((sum, order) => sum + order.total, 0);
 
@@ -1152,8 +1203,7 @@
     return `<div class="seller-order ${dlErr || pvzErr ? 'err' : ''}" id="so-${g.sid}">
       <div class="so-hd"><span class="sb">${n > 1 ? `Заказ ${i + 1} из ${n}: ` : ''}${esc(s.name)}</span>${s.pro ? '<span class="tag pro">PRO</span>' : ''}<span class="t12 c3">${esc(s.city)}</span></div>
       <div class="so-bd">
-        ${g.lines.map(l => `<div class="so-item-one"><img src="${l.item.img}" alt="" width="56" height="56"><div><p class="t">${esc(l.item.title)}</p><p class="t12 c3">${l.qty} шт. ${g.lines.length > 1 ? `× ${fmt(l.item.price)} ` : ''}· ${fmt(l.qty * l.item.price)}</p></div></div>`).join('')}
-        ${g.lines.length > 1 ? `<p class="sb">${g.lines.reduce((n, l) => n + l.qty, 0)} шт. · ${fmt(g.sum)}</p>` : ''}
+        <div class="so-items-grid">${g.lines.map(l => `<div class="so-item-one"><img src="${l.item.photos?.[0] || l.item.img}" alt="" width="104" height="104"><div><p class="t">${esc(l.item.title)}</p><p class="t12 c3">${l.qty} шт. ${g.lines.length > 1 ? `× ${fmt(l.item.price)} ` : ''}· ${fmt(l.qty * l.item.price)}</p></div></div>`).join('')}</div>
         ${!city ? '<p class="c3">Укажите город выше, и мы покажем доступные способы получения</p>' : `
         <div>
           <p class="lbl-b">Как получить</p>
@@ -1172,17 +1222,14 @@
     </div>`;
   }
   function payBlock(g, i, n, total) {
-    const s = g.seller; const co = S.co; const dl = co.dl[g.sid];
-    const canPay = (p) => p !== 'cash' || dl === 'pickup';
-    const payOpts = s.pay.filter(canPay);
-    const pay = payOpts.includes(co.pay[g.sid]) ? co.pay[g.sid] : payOpts[0];
-    co.pay[g.sid] = pay;
+    const s = g.seller; const co = S.co;
+    const payOpts = payOptions(g);
+    const pay = selectedPay(g);
     const openC = ui.opened['c' + g.sid];
     return `<div class="pay-b">
-      <div class="pay-hd"><div class="so-items">${g.lines.slice(0, 3).map((l) => `<img src="${l.item.img}" alt="${esc(l.item.title)}">`).join('')}</div><div style="min-width:0"><p class="sb">${n > 1 ? `Заказ ${i + 1} из ${n}: ` : ''}${esc(s.name)}</p><p class="c2">${g.lines.reduce((a, l) => a + l.qty, 0)} шт. на ${fmt(total)}</p></div></div>
-      <div class="opt-list two-col" role="group" aria-label="Способ оплаты">
+      <div class="pay-hd">${n > 1 ? `<div class="so-items">${g.lines.slice(0, 3).map((l) => `<img src="${l.item.img}" alt="${esc(l.item.title)}">`).join('')}</div>` : ''}<div style="min-width:0"><p class="sb">${n > 1 ? `Заказ ${i + 1} из ${n}: ` : ''}${esc(s.name)}</p><p class="c2">${g.lines.reduce((a, l) => a + l.qty, 0)} шт. на ${fmt(total)}</p></div></div>
+      <div class="opt-list two-col" role="radiogroup" aria-label="Способ оплаты">
         ${payOpts.map((p) => { const P = PAYWAY[p]; const on = pay === p; return `<label class="opt ${on ? 'on' : ''}"><input type="radio" name="pay-${g.sid}" data-act-chg="pay" data-s="${g.sid}" value="${p}" ${on ? 'checked' : ''}><span class="dot"></span><span class="main"><span class="sb" style="display:block">${P.title}</span><span class="t12 c3" style="display:block">${P.note}</span></span></label>`; }).join('')}
-        ${safeSwitch(g)}
       </div>
       ${openC ? `<div class="fld">${closeHeading('Комментарий продавцу', `cm-${g.sid}`, 'close', `data-k="c${g.sid}" data-s="${g.sid}"`)}<textarea class="inp" id="cm-${g.sid}" rows="3" data-co-comment="${g.sid}" placeholder="Например, удобное время для связи">${esc(co.comment[g.sid] || '')}</textarea></div>` : ''}
       ${openC ? '' : `<div class="row pay-more">${checkoutLink('Комментарий продавцу', 'open', `data-k="c${g.sid}"`)}</div>`}
@@ -1391,7 +1438,7 @@
   function makeOrders() {
     const d48 = new Date(Date.now() + 48 * 3600000);
     S.orders = checkoutPrices().map(({g, promos, certificates, fee, total}, i) => ({
-      no: 464801 + i, sid: g.sid, dl: S.co.dl[g.sid], pay: S.co.pay[g.sid] === 'safe' ? 'card' : S.co.pay[g.sid], safe: protectedOrder(g), pvz: DELIVERY[S.co.dl[g.sid]].needs === 'pvz' ? S.co.pvz[g.sid] : null, sum: g.sum, delivery: dlPrice(g) || 0, promos, certificates, fee, total, deadline: d48.getTime(),
+      no: 464801 + i, sid: g.sid, dl: S.co.dl[g.sid], pay: selectedPay(g), pvz: DELIVERY[S.co.dl[g.sid]].needs === 'pvz' ? S.co.pvz[g.sid] : null, sum: g.sum, delivery: dlPrice(g) || 0, promos, certificates, fee, total, createdAt: d48.getTime() - 48 * 3600000, deadline: d48.getTime(),
       lines: g.lines.map((l) => ({ id: l.id, qty: l.qty })),
     }));
     S.wonDone = (S.wonDone || []).concat(coGroups().reduce((a, g) => a.concat(g.lines.filter((l) => l.item.lot).map((l) => l.id)), []));
@@ -1406,7 +1453,7 @@
   /* ---------- Успех ---------- */
   const isConfirmed = (o) => S.flags.autoConfirm && SELLERS[o.sid].pro;
   const orderSafe = (o) => o.safe ?? (o.pay === 'safe');
-  const orderMethod = (o) => o.pay === 'safe' ? 'card' : o.pay;
+  const orderMethod = (o) => orderSafe(o) ? 'safe' : o.pay;
   function timeline(o, confirmed, email, multi) {
     const s = SELLERS[o.sid]; const cash = o.pay === 'cash'; const safe = orderSafe(o); const pickup = o.dl === 'pickup';
     const dl = dateStr(new Date(o.deadline));
@@ -1437,7 +1484,7 @@
         <div class="sum-row"><span class="c2">${DELIVERY[o.dl].title}${pvz ? ', ' + pvz.name : ''}</span><span class="v">${o.delivery ? fmt(o.delivery) : 'бесплатно'}</span></div>
         ${o.fee > 0 && orderSafe(o) ? `<div class="sum-row"><span class="c2">Безопасная сделка</span><span class="v">${fmt(o.fee)}</span></div>` : ''}
         ${appliedOrderDiscounts(o)}
-        <div class="sum-row"><span class="c2">${PAYWAY[orderMethod(o)].title}${orderSafe(o) ? ' · Безопасная сделка' : ''}</span><span class="v sb">Итого ${fmt(o.total)}</span></div>
+        <div class="sum-row"><span class="c2">${PAYWAY[orderMethod(o)].title}</span><span class="v sb">Итого ${fmt(o.total)}</span></div>
       </div>
     </section>`;
   }
@@ -1488,6 +1535,101 @@
   }
   const lkGuest = (t, title) => `<div class="wrap page">${title ? `<h1 class="h1" style="margin-bottom:12px">${title}</h1>` : ''}<div class="empty"><div class="ico">${ic('user', 28)}</div><p class="h3">${t}</p><p class="c2" style="margin:4px 0 16px">Если заказ оформлен без регистрации, логин и пароль пришли на вашу почту</p><button class="btn primary" data-act="login">Войти</button></div></div>`;
 
+  const lkFilters = section => ui.lkFilters?.[section] || {};
+  function setLkFilters(section, patch) {
+    ui.lkFilters ??= {};
+    ui.lkFilters[section] = { ...lkFilters(section), ...patch, page: 1 };
+  }
+  function lkInRange(f, time, price) {
+    const date = dateKey(time);
+    const [from, to] = f.date || [];
+    const [min, max] = f.price || [];
+    return (!from || date >= from) && (!to || date <= to) && (!min || price >= +min) && (!max || price <= +max);
+  }
+  function lkRange(section, key, title) {
+    const [from = '', to = ''] = lkFilters(section)[key] || [];
+    const isDate = key === 'date';
+    const applied = Boolean(from || to);
+    const id = `range-${section}-${key}`;
+    const fields = isDate ? `<div class="lk-date-fields">${[['from', 'С', from], ['to', 'По', to]].map(([name, label, value]) => `<label class="fld"><span class="lbl">${label}</span><span class="lk-date-input"><input class="inp" type="text" inputmode="numeric" autocomplete="off" placeholder="ДД.ММ.ГГГГ" name="${name}" aria-label="${name === 'from' ? 'Начало периода' : 'Конец периода'}" value="${displayLkDate(value)}">${ic('calendar', 16)}</span></label>`).join('')}</div><div class="lk-calendar" role="group" aria-label="Календарь">
+      <div class="lk-calendar-head"><button class="icon-btn" type="button" data-lk-month="-1" aria-label="Предыдущий месяц">${ic('left', 16)}</button><strong data-lk-month-label aria-live="polite"></strong><button class="icon-btn" type="button" data-lk-month="1" aria-label="Следующий месяц">${ic('right', 16)}</button></div>
+      <div class="lk-calendar-week" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(label => `<span>${label}</span>`).join('')}</div><div class="lk-calendar-days"></div></div>`
+      : `<div class="lk-range-fields"><label class="fld"><span class="lbl">От, ₽</span><input class="inp" type="number" name="from" min="0" value="${esc(from)}"></label><label class="fld"><span class="lbl">До, ₽</span><input class="inp" type="number" name="to" min="0" value="${esc(to)}"></label></div>`;
+    return `<details class="lk-range" name="lk-${section}-range" id="${id}"><summary class="dd-btn"${applied ? ` data-applied aria-label="${title} · задано"` : ''}><span class="dd-v">${title}${applied ? '<span class="lk-range-applied"> · задано</span>' : ''}</span>${ic('down', 16)}</summary>
+      <form class="lk-range-box" data-form="lkRange" data-section="${section}" data-key="${key}">${fields}
+      <div class="between"><button class="btn ghost" type="button" data-act="lkRangeReset" data-section="${section}" data-key="${key}">Сбросить</button><button class="btn primary" type="submit">Применить</button></div></form></details>`;
+  }
+  const lkMonthFormat = new Intl.DateTimeFormat('ru', { month: 'long', year: 'numeric' });
+  const displayLkDate = value => value.split('-').reverse().join('.');
+  const lkDateObject = value => new Date(`${value}T12:00:00`);
+  function parseLkDate(value) {
+    const text = value.trim();
+    if (!text) return '';
+    const parts = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/) || text.match(/^(\d{2})(\d{2})(\d{4})$/);
+    const iso = parts ? `${parts[3]}-${parts[2]}-${parts[1]}` : text;
+    if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(iso)) return null;
+    return dateKey(lkDateObject(iso)) === iso ? iso : null;
+  }
+  function drawLkCalendar(form, focusDay) {
+    const [from, to] = ['from', 'to'].map(name => parseLkDate(form.elements[name].value));
+    const today = dateKey(Date.now());
+    const month = focusDay || form.dataset.month || from || to || today;
+    const first = lkDateObject(month);
+    first.setDate(1);
+    form.dataset.month = dateKey(first);
+    const end = new Date(first);
+    end.setMonth(end.getMonth() + 1, 0);
+    const offset = (first.getDay() + 6) % 7;
+    const label = lkMonthFormat.format(first).replace(/\s*г\.$/, '');
+    form.querySelector('[data-lk-month-label]').textContent = label[0].toUpperCase() + label.slice(1);
+    const tabDay = [focusDay, form.dataset.dateEdge === 'to' ? to : from, today].find(day => day?.slice(0, 7) === month.slice(0, 7)) || dateKey(first);
+    const grid = form.querySelector('.lk-calendar-days');
+    grid.innerHTML = Array.from({ length: end.getDate() }, (_, i) => {
+      const n = i + 1;
+      const value = `${month.slice(0, 7)}-${String(n).padStart(2, '0')}`;
+      const edge = value === from || value === to;
+      const inRange = from && to && value >= from && value <= to && from !== to;
+      return `<button type="button" class="lk-calendar-day${inRange ? ' in-range' : ''}${value === from ? ' range-start' : ''}${value === to ? ' range-end' : ''}" data-lk-day="${value}"${n === 1 ? ` style="grid-column-start:${offset + 1}"` : ''} tabindex="${value === tabDay ? 0 : -1}" aria-label="${dateOnly(lkDateObject(value))}" aria-pressed="${edge}"${value === today ? ' aria-current="date"' : ''}><span>${n}</span></button>`;
+    }).join('');
+    if (focusDay) grid.querySelector('[tabindex="0"]').focus({ preventScroll: true });
+  }
+  function chooseLkDate(button) {
+    const form = button.form;
+    const date = button.dataset.lkDay;
+    const { from, to } = form.elements;
+    const start = parseLkDate(from.value);
+    const end = parseLkDate(to.value);
+    const edge = form.dataset.dateEdge;
+    if (edge === 'to' && start && date < start) {
+      from.value = displayLkDate(date);
+      to.value = displayLkDate(start);
+    } else {
+      form.elements[edge].value = displayLkDate(date);
+      if (edge === 'from' && end && date > end) to.value = '';
+    }
+    from.setCustomValidity('');
+    to.setCustomValidity('');
+    form.dataset.dateEdge = edge === 'from' ? 'to' : 'from';
+    drawLkCalendar(form, date);
+  }
+  function positionLkRange(range) {
+    const form = range.querySelector('.lk-range-box');
+    const trigger = range.getBoundingClientRect();
+    const toolbar = range.closest('.lk-flt').getBoundingClientRect();
+    const width = Math.min(320, document.documentElement.clientWidth - 24);
+    const left = Math.max(12, Math.min(trigger.left, document.documentElement.clientWidth - width - 12));
+    form.style.setProperty('--lk-range-width', `${width}px`);
+    form.style.setProperty('--lk-range-offset', `${left - trigger.left}px`);
+    form.style.setProperty('--lk-range-top', `${toolbar.bottom - trigger.top + 4}px`);
+    form.style.setProperty('--lk-calendar-max-height', `${Math.max(220, window.innerHeight - toolbar.bottom - 16)}px`);
+  }
+  function lkPage(section, list, size, renderCard, cls = 'stack-12') {
+    const pages = Math.ceil(list.length / size);
+    const page = Math.max(1, Math.min(lkFilters(section).page || 1, pages));
+    const button = (n, label, content, current = false, disabled = false) => `<button class="btn ${current ? 'ink' : 'secondary'}" data-act="lkPage" data-section="${section}" data-v="${n}" aria-label="${label}" ${current ? 'aria-current="page"' : ''} ${disabled ? 'disabled' : ''}>${content}</button>`;
+    return `<div class="${cls}" id="lk-results">${list.slice((page - 1) * size, page * size).map(renderCard).join('')}</div>${pages > 1 ? `<nav class="lk-pages" aria-label="Страницы">${button(page - 1, 'Предыдущая страница', ic('left', 16), false, page === 1)}${Array.from({ length: pages }, (_, i) => button(i + 1, `Страница ${i + 1}`, i + 1, i + 1 === page)).join('')}${button(page + 1, 'Следующая страница', ic('right', 16), false, page === pages)}</nav>` : ''}`;
+  }
+
   /* ---------- ЛК: покупки ---------- */
   const LK_BASE = [
     { no: 464812, st: 'approve', dl: 'yd', pay: 'card', left: 47, deadlineLabel: '8 ноября, 20:36', lines: [{ id: 'strudd', qty: 1 }] },
@@ -1503,9 +1645,13 @@
     { no: 464781, st: 'dispute', dl: 'post', pay: 'card', stop: 5, lines: [{ id: 'arkham', qty: 1 }], track: '80080098765432', receipt: 'чек-464781.pdf', by: 'buyer' },
     { no: 464774, st: 'cancel', dl: 'post', pay: 'card', stop: 3, wasProcess: true, why: 'Продавец не отправил заказ в срок', lines: [{ id: 'yucatan', qty: 1 }] },
     { no: 464760, st: 'cancel', dl: 'pickup', pay: 'cash', stop: 1, why: 'Продавец не ответил за 48 часов', lines: [{ id: 'lutazy', qty: 1 }] },
+    { no: 464813, st: 'sent', dl: 'post', pay: 'card', left: 120, track: '80080012345678', createdAt: new Date(2026, 10, 7, 12).getTime(), lines: ['strudd', 'assassins', 'prisoners', 'strudd-alt'].map(id => ({ id, qty: 1 })) },
+    { no: 464814, st: 'sent', dl: 'post', pay: 'card', left: 120, track: '80080098765432', createdAt: new Date(2026, 10, 8, 12).getTime(), lines: ['strudd', 'assassins', 'prisoners', 'strudd-alt', 'prisoners-alt', 'prisoners-alt-2'].map(id => ({ id, qty: 1 })) },
+    { no: 464779, st: 'dispute', dl: 'post', pay: 'card', stop: 5, lines: [{ id: 'arkham', qty: 1 }], by: 'seller' },
+    { no: 464778, st: 'dispute', dl: 'post', pay: 'card', stop: 4, lines: [{ id: 'trukk', qty: 1 }], by: 'auto', disputeFrom: 'process' },
   ];
-  const newOrders = () => (S.orders || []).map((o) => ({ no: o.no, st: isConfirmed(o) ? (o.pay === 'cash' ? 'process' : 'pay') : 'approve', dl: o.dl, pay: orderMethod(o), safe: orderSafe(o), left: isConfirmed(o) ? 72 : 48, lines: o.lines, promos: o.promos, certificates: o.certificates, fee: o.fee, total: o.total, delivery: o.delivery }));
-  const lkOrders = () => (S.flags.noOrders ? [] : newOrders().concat(LK_BASE).map((o) => Object.assign({}, o, (S.lkO || {})[o.no])));
+  const newOrders = () => (S.orders || []).map((o) => ({ no: o.no, st: isConfirmed(o) ? (o.pay === 'cash' ? 'process' : 'pay') : 'approve', dl: o.dl, pay: orderMethod(o), safe: orderSafe(o), left: isConfirmed(o) ? 72 : 48, lines: o.lines, promos: o.promos, certificates: o.certificates, fee: o.fee, total: o.total, delivery: o.delivery, createdAt: o.createdAt || (o.deadline - 48 * 3600000) }));
+  const lkOrders = () => (S.flags.noOrders ? [] : newOrders().concat(LK_BASE.map((o, i) => ({ createdAt: new Date(2026, 10, 6 - i, 12).getTime(), ...o }))).map((o) => Object.assign({}, o, S.lkO?.[o.no])));
   const lkGet = (no) => lkOrders().find((o) => o.no === +no);
   const lkPatch = (no, p) => { S.lkO = S.lkO || {}; S.lkO[no] = Object.assign({}, S.lkO[no], p); save(); };
   const lkSeller = (o) => byId(o.lines[0].id).seller;
@@ -1532,7 +1678,7 @@
     if (o.st === 'process') return { h: 'Продавец готовит заказ', p: 'Когда он отправит посылку, здесь появится трек-номер', d: `${changeDemo ? 'до' : 'Отправит до'} ${date}` };
     if (o.st === 'sent') return { h: 'Заказ в пути', p: 'Когда получите, подтвердите получение. Если что-то не так, сначала откройте спор: после подтверждения его не открыть', d: `Спор можно открыть до ${date}` };
     if (o.st === 'got') return o.review ? { h: 'Спасибо за отзыв', p: 'Он появился на странице продавца' } : { h: 'Заказ получен', p: 'Отзыв поможет другим покупателям выбрать продавца' };
-    if (o.st === 'dispute') return { h: o.by === 'buyer' ? 'Вы открыли спор' : 'Спор открыл продавец', p: 'Напишите нам на почту: укажите номер заказа и опишите причину. Деньги и посылку обсудим в переписке' };
+    if (o.st === 'dispute') return { h: o.by === 'buyer' ? 'Вы открыли спор' : o.by === 'auto' ? 'Истёк срок отправки заказа' : 'Спор открыл продавец', p: 'Сначала свяжитесь с продавцом. Если он не ответит или вопрос останется, напишите в поддержку' };
     return { h: 'Заказ отменён', p: o.why };
   }
   function lkCardNote(o) {
@@ -1571,14 +1717,41 @@
   }
   function lkManage(o) {
     const next = route().q.demo === 'change-order'; const a = [];
-    if (o.st === 'sent') a.push(`<button class="btn secondary block" data-act="soon" data-text="Ссылка ведёт на отслеживание у перевозчика">Отследить посылку</button>`);
     if (o.st === 'sent') a.push(`<button class="btn secondary block" data-act="cfm" data-k="openDispute" data-no="${o.no}">Открыть спор</button>`);
-    if (o.st === 'dispute' && o.by === 'buyer') a.push(`<button class="btn secondary block" data-act="cfm" data-k="closeDispute" data-no="${o.no}">Закрыть спор</button>`);
+    if (o.st === 'dispute') a.push(`<button class="btn secondary block" data-act="disputeView" data-no="${o.no}">Подробнее о споре</button>`);
     if (next && ['approve', 'pay', 'paid', 'process'].includes(o.st) && !o.dlReq) a.push(`<button class="btn secondary block" data-act="dlOpen" data-no="${o.no}">Изменить доставку</button>`);
     if (['approve', 'pay'].includes(o.st)) a.push(`<button class="btn secondary block" data-act="cfm" data-k="cancel" data-no="${o.no}">Отменить заказ</button>`);
     if (next && ['paid', 'process'].includes(o.st) && !o.cancelReq) a.push(`<button class="btn secondary block" data-act="cfm" data-k="askCancel" data-no="${o.no}">Запросить отмену</button>`);
     return a.join('');
   }
+  function trackingUrl(o) {
+    if (!o.track) return '';
+    const track = encodeURIComponent(o.track);
+    const links = { post: `https://www.pochta.ru/tracking?barcode=${track}`, cdek: `https://www.cdek.ru/ru/tracking/?order_id=${track}`, yd: 'https://dostavka.yandex.ru/ndd/tracking/' };
+    return o.trackUrl || links[o.dl] || '';
+  }
+  function trackOrderLink(o) {
+    const url = trackingUrl(o);
+    return url ? `<a class="btn ghost track-order-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Отследить заказ №${o.no}">Отследить</a>` : '';
+  }
+  const copyButton = (label, value) => `<button type="button" class="lk-copy" aria-label="${esc(label)}" title="${esc(label)}" data-act="copy" data-v="${esc(value)}">${ic('copy', 16)}</button>`;
+  // Демонстрационные контакты. В продукте ссылки берутся из профиля продавца.
+  const demoSellerChannels = [['ВКонтакте', 'https://vk.me/minifreemarket_prototype'], ['Telegram', 'https://t.me/minifreemarket_demo_seller'], ['WhatsApp', 'https://wa.me/12025550147']];
+  const channelIcons = { ВКонтакте: 'vk-logo.svg', Telegram: 'telegram-logo.svg', WhatsApp: 'whatsapp-logo.svg' };
+  function channelLinks(channels, labelFor) {
+    return `<ul class="contact-channels">${channels.map(([name, url]) => {
+      const label = labelFor(name);
+      const icon = channelIcons[name] ? `<img src="assets/${channelIcons[name]}" alt="" width="26" height="26">` : `<span class="contact-mail-icon">${ic('mail', 16)}</span>`;
+      return `<li><a class="social-icon" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(label)}" title="${esc(label)}">${icon}</a></li>`;
+    }).join('')}</ul>`;
+  }
+  function sellerContacts(o) {
+    if (S.flags.minus) return '<p class="c2">Контакты скрыты: баланс ниже нуля</p>';
+    return channelLinks(SELLERS[lkSeller(o)].contacts || demoSellerChannels, name => `Написать продавцу в ${name}`);
+  }
+  const supportChannels = (o) => channelLinks([['ВКонтакте', 'https://vk.me/miniatures_freemarket'], ['Telegram', 'https://t.me/Minifreemarket_bot'], ['Почта', `mailto:admin@minifreemarket.com?subject=${encodeURIComponent(`Спор по заказу №${o.no}`)}&body=${encodeURIComponent(o.disputeReason || '')}`]], name => `Написать в поддержку · ${name}`);
+  const canCloseDispute = (o) => o.by === 'buyer' || o.by === 'auto';
+  const disputeResolution = (o) => !o.disputeFrom || ['sent', 'process'].includes(o.disputeFrom) ? 'got' : o.disputeFrom === 'paid' ? 'process' : o.disputeFrom;
   function pageLkOrder(no) {
     const o = lkGet(no);
     if (!o) return lkShell('orders', `<div class="empty"><p class="h3">Заказ не найден</p><a class="btn primary" style="margin-top:16px" href="#/lk/orders">Все покупки</a></div>`);
@@ -1588,7 +1761,7 @@
     const main = lkMainAct(o); const manage = lkManage(o);
     return lkShell('orders', `<header class="ordp-head">
         <a class="back" href="#/lk/orders">${ic('left', 16)}Все покупки</a>
-        <div class="ordp-hd${o.st === 'pay' && !orderSafe(o) && o.pay === 'card' ? ' ordp-hd-transfer' : ''}"><h1 class="h1">Заказ №${o.no}</h1><span class="ost ${st.c}">${st.t}</span></div>
+        <div class="ordp-hd${o.st === 'pay' && !orderSafe(o) && o.pay === 'card' ? ' ordp-hd-transfer' : ''}"><h1 class="h1">Заказ №${o.no}</h1><span class="ost ${st.c}">${st.t}</span></div><p class="t12 c2 ord-date">Оформлен ${dateOnly(o.createdAt)}</p>
       </header>
       <div class="ordp">
         <div class="stack-12">
@@ -1598,14 +1771,14 @@
             ${o.review ? `<div class="ord-rev"><p class="sb">Ваш отзыв</p><div class="rev-st">${[1, 2, 3, 4, 5].map((x) => `<span class="${x <= o.review.stars ? 'on' : ''}">${STAR}</span>`).join('')}</div><p>${esc(o.review.text)}</p></div>` : ''}</section>
           <section class="card"><h2 class="h3 ordp-t">Доставка и оплата</h2><dl class="info">
             ${row('Способ получения', esc(D.title))}
-            ${o.track ? row('Трек-номер', `${esc(o.track)} <button class="linkbtn" data-act="copy" data-v="${esc(o.track)}">Скопировать</button>`) : ''}
-            ${row('Способ оплаты', esc(PAYWAY[orderSafe(o) ? 'safe' : orderMethod(o)].title))}
+            ${o.track ? row('Трек-номер', `<span class="track-row">${trackingUrl(o) ? `<a class="linkbtn" href="${esc(trackingUrl(o))}" target="_blank" rel="noopener noreferrer">${esc(o.track)}</a>` : esc(o.track)}${copyButton('Скопировать трек-номер', o.track)}</span>`) : ''}
+            ${row('Способ оплаты', esc(PAYWAY[orderMethod(o)].title))}
             ${o.receipt ? row('Чек', `<button class="linkbtn" data-act="soon" data-text="Файл открывается в новой вкладке">${ic('clip', 16)}${esc(o.receipt)}</button>`) : ''}
           </dl></section>
         </div>
         <aside class="stack-12 ordp-side">
-          <section class="card lk-order-total"><div class="sum-row"><span class="c2">Товары</span><span class="v">${fmt(lkSum(o))}</span></div><div class="sum-row"><span class="c2">Доставка</span><span class="v">${delivery ? fmt(delivery) : 'бесплатно'}</span></div>${appliedOrderDiscounts(o)}${lkFee(o) ? `<div class="sum-row"><span class="c2">Безопасная сделка ×${o.lines.reduce((a, l) => a + l.qty, 0)}</span><span class="v">${fmt(lkFee(o))}</span></div>` : ''}<div class="sum-total"><span>Итого</span><span class="v">${fmt(lkTotal(o))}</span></div>${main}</section>
-          <section class="card lk-order-seller"><div class="lk-order-seller-info"><h2 class="h3">Продавец</h2><a class="link" href="#/reviews/${lkSeller(o)}" target="_blank">${esc(s.name)}</a><p class="c2">г. ${esc(s.city)}</p></div>${S.flags.minus ? '<p class="c2">Контакты скрыты: баланс ниже нуля</p>' : `<button class="btn secondary block" data-act="soon" data-text="Контакт продавца открывается в Телеграме или ВК">Написать продавцу</button>`}</section>
+          <section class="card lk-order-total"><div class="sum-row"><span class="c2">Товары</span><span class="v">${fmt(lkSum(o))}</span></div><div class="sum-row"><span class="c2">Доставка</span><span class="v">${delivery ? fmt(delivery) : 'бесплатно'}</span></div>${appliedOrderDiscounts(o)}${lkFee(o) ? `<div class="sum-row"><span class="c2">Безопасная сделка ×${o.lines.reduce((a, l) => a + l.qty, 0)}</span><span class="v">${fmt(lkFee(o))}</span></div>` : ''}<div class="sum-total"><span>Итого</span><span class="v">${fmt(lkTotal(o))}</span></div>${o.st === 'sent' && trackingUrl(o) ? `<div class="order-receive-actions">${trackOrderLink(o)}${main}</div>` : main}</section>
+          <section class="card lk-order-seller"><div class="lk-order-seller-info"><h2 class="h3">Продавец</h2><a class="link" href="#/reviews/${lkSeller(o)}">${esc(s.name)}</a><p class="c2">г. ${esc(s.city)}</p></div><div class="seller-contact"><h3 class="h3">Написать продавцу</h3>${sellerContacts(o)}</div></section>
           ${manage ? `<section class="card lk-order-actions" aria-label="Действия с заказом">${manage}</section>` : ''}
         </aside>
       </div>`);
@@ -1613,33 +1786,38 @@
   function lkCard(o) {
     const s = SELLERS[lkSeller(o)]; const st = OST[o.st]; const first = byId(o.lines[0].id); const url = `#/lk/order/${o.no}`;
     const count = o.lines.reduce((a, l) => a + l.qty, 0);
-    return `<article class="ord ord-c card" id="o${o.no}">
-      <header class="ord-hd"><div><a class="h3 ord-no" href="${url}">Заказ №${o.no}</a><p class="c2">${esc(s.name)}</p></div><span class="ost ${st.c}">${st.t}</span></header>
-      <a class="ord-it" href="${url}"><img src="${first.img}" alt=""><span class="ord-t">${esc(first.title)}${o.lines.length > 1 ? ` и ещё ${o.lines.length - 1}` : ''}<span class="c2 ord-q">${count} шт.</span></span><span class="sb ord-p">${fmt(lkSum(o))}</span></a>
-      <div class="ord-next ${st.c}"><p>${esc(lkCardNote(o))}</p></div>
-      <div class="ord-ft">${lkMainAct(o).replace('lg block', '')}<a class="btn secondary" href="${url}">Подробнее</a></div>
+    const extra = o.lines.length > 4 ? o.lines.length - 3 : 0;
+    const shown = o.lines.slice(0, extra ? 3 : 4);
+    const actions = trackOrderLink(o) + lkMainAct(o).replace('lg block', '');
+    const total = fmt(lkSum(o));
+    return `<article class="card purchase-tile${actions ? ' purchase-tile-has-action' : ''}" id="o${o.no}">
+      <a class="purchase-tile-img${shown.length > 1 ? ' purchase-collage' : ''}" href="${url}" aria-label="${esc(first.title)}${o.lines.length > 1 ? ` и ещё ${o.lines.length - 1}` : ''}">${shown.map(line => `<img src="${byId(line.id).img}" alt="" loading="lazy">`).join('')}${extra ? `<span class="purchase-collage-more" aria-hidden="true">+${extra}</span>` : ''}</a>
+      <div class="purchase-tile-info"><a class="h3 purchase-tile-link" href="${url}"><span>Заказ №${o.no}</span><span class="purchase-tile-header-total"><strong>${total}</strong>${ic('right', 16)}</span></a><p class="t12 c2">${dateOnly(o.createdAt)} · ${esc(s.name)}</p><div class="purchase-tile-product"><a href="${url}">${esc(first.title)}${o.lines.length > 1 ? ` и ещё ${o.lines.length - 1}` : ''}</a><span class="t12 c2">${count} шт.</span></div></div>
+      <div class="purchase-tile-status"><span class="ost ${st.c}">${st.t}</span><p class="c2">${esc(lkCardNote(o))}</p></div>
+      <div class="purchase-tile-actions"><strong>${total}</strong><div class="ord-ft">${actions}<a class="btn secondary purchase-detail-link" href="${url}">Подробнее</a></div></div>
     </article>`;
   }
   function pageLkOrders() {
-    const tab = ui.lkTab || 'all'; const q = (ui.lkQ || '').trim().toLowerCase(); const f = ui.lkF || {};
+    const tab = ui.lkTab || 'all'; const q = (ui.lkQ || '').trim().toLowerCase(); const f = lkFilters('orders');
     const active = (o) => !['got', 'cancel'].includes(o.st);
     const all = lkOrders();
     const hit = (o) => { const s = SELLERS[lkSeller(o)]; const hay = `${o.no} ${s.name} ${o.lines.map((l) => byId(l.id).title).join(' ')}`.toLowerCase(); return !q || hay.includes(q); };
-    let list = all.filter((o) => (tab === 'all' || (tab === 'on' ? active(o) : !active(o))) && hit(o) && (!f.st || f.st === 'all' || o.st === f.st) && (!f.pay || f.pay === 'all' || (f.pay === 'safe' ? orderSafe(o) : orderMethod(o) === f.pay)) && (!f.dl || f.dl === 'all' || o.dl === f.dl));
-    if (f.sort === 'old') list = list.slice().reverse();
-    if (f.sort === 'cheap') list = list.slice().sort((a, b) => lkTotal(a) - lkTotal(b));
-    if (f.sort === 'dear') list = list.slice().sort((a, b) => lkTotal(b) - lkTotal(a));
+    const list = all.filter(o => (tab === 'all' || (tab === 'on' ? active(o) : !active(o))) && hit(o) && (!f.st || f.st === 'all' || o.st === f.st) && (!f.pay || f.pay === 'all' || orderMethod(o) === f.pay) && (!f.dl || f.dl === 'all' || o.dl === f.dl) && lkInRange(f, o.createdAt, lkSum(o)));
+    const sorters = { new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, cheap: (a, b) => lkSum(a) - lkSum(b), dear: (a, b) => lkSum(b) - lkSum(a) };
+    list.sort(sorters[f.sort || 'new']);
     const tabs = [['all', 'Все', all.length], ['on', 'Активные', all.filter(active).length], ['off', 'Завершённые', all.filter((o) => !active(o)).length]];
-    const need = all.filter((o) => (o.st === 'pay' && o.pay !== 'cash') || o.st === 'sent').length;
-    const stOpts = [['all', 'Любой статус']].concat(Object.keys(OST).map((k) => [k, OST[k].t]));
-    const payOpts = [['all', 'Любая оплата']].concat(Object.keys(PAYWAY).map((k) => [k, PAYWAY[k].title]));
-    const dlOpts = [['all', 'Любая доставка']].concat(Object.keys(DELIVERY).map((k) => [k, DELIVERY[k].title]));
+    const stOpts = [['all', 'Статус']].concat(Object.keys(OST).map((k) => [k, OST[k].t]));
+    const payOpts = [['all', 'Оплата']].concat(Object.keys(PAYWAY).map((k) => [k, PAYWAY[k].title]));
+    const dlOpts = [['all', 'Доставка']].concat(Object.keys(DELIVERY).map((k) => [k, DELIVERY[k].title]));
+    const statusAndSort = `${dd('lkSt', f.st || 'all', stOpts, { aria: 'Статус' })}${dd('lkSort', f.sort || 'new', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['cheap', 'Сначала дешевле'], ['dear', 'Сначала дороже']], { aria: 'Сортировка' })}`;
     return lkShell('orders', `<h1 class="h1" style="margin-bottom:12px">Покупки</h1>
       ${S.flags.minus ? `<div class="note warn" style="margin-bottom:12px">${ic('alert')}<div class="body">Баланс ниже нуля, поэтому контакты второй стороны и отзывы недоступны. Пополните баланс, чтобы вернуть их</div></div>` : ''}
-      ${all.length ? `<div class="lk-bar"><div class="tabs-seg scroll-x">${tabs.map(([k, l, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="lkTab" data-v="${k}">${l} ${n}</button>`).join('')}</div></div>
-      <div class="lk-flt"><input class="inp lk-q" id="lkQ" placeholder="Номер, товар или продавец" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${dd('lkSt', f.st || 'all', stOpts, { aria: 'Статус' })}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${dd('lkSort', f.sort || 'new', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['cheap', 'Сначала дешевле'], ['dear', 'Сначала дороже']], { aria: 'Сортировка' })}</div>
-      ${need && tab !== 'off' ? `<p class="c2 lk-need">Ждут вашего действия: ${need}</p>` : ''}
-      ${list.length ? `<div class="stack-12">${list.map(lkCard).join('')}</div>` : `<div class="empty"><div class="ico">${ic('search', 28)}</div><p class="h3">Заказов не найдено</p><p class="c2">Измените поиск или фильтры</p><button class="btn secondary" data-act="lkReset">Сбросить фильтры</button></div>`}`
+      ${all.length ? `<div class="lk-bar lk-orders-bar"><div class="tabs-seg scroll-x">${tabs.map(([k, l, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="lkTab" data-v="${k}">${l} ${n}</button>`).join('')}</div></div>
+      <div class="lk-flt lk-flt-orders">
+        <div class="order-filters-main"><input class="inp lk-q" id="lkQ" placeholder="${orderSearchPlaceholder()}" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${compactOrderFilters.matches ? '' : statusAndSort}<button type="button" class="btn secondary order-filters-toggle" data-act="lkMoreFilters" aria-expanded="${Boolean(ui.lkMoreFilters)}" aria-controls="order-extra-filters">${compactOrderFilters.matches ? 'Фильтры' : 'Ещё фильтры'}${ic('down', 16)}</button></div>
+        <div class="order-filters-extra" id="order-extra-filters"${ui.lkMoreFilters ? '' : ' hidden'}>${compactOrderFilters.matches ? statusAndSort : ''}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${lkRange('orders', 'date', 'Дата заказа')}${lkRange('orders', 'price', 'Цена')}</div>
+      </div>
+      ${list.length ? lkPage('orders', list, 6, lkCard) : `<div class="empty"><div class="ico">${ic('search', 28)}</div><p class="h3">Заказов не найдено</p><p class="c2">Измените поиск или фильтры</p><button class="btn secondary" data-act="lkReset">Сбросить фильтры</button></div>`}`
         : `<div class="empty"><div class="ico">${ic('cart', 28)}</div><p class="h3">Пока нет покупок</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши заказы, оплата и чеки</p><a class="btn primary" href="#/catalog">Перейти в каталог</a></div>`}`);
   }
   function pageLk(r) {
@@ -1659,20 +1837,37 @@
   }
   function lkModals() {
     const m = ui.modal; if (!m) return '';
-    const wrap = (title, body, foot, label) => `<div class="scrim" data-act="closeModal"><div class="modal lk-modal" role="dialog" aria-label="${esc(label || title)}" data-stop><div class="modal-hd"><span class="h3">${esc(title)}</span><button class="icon-btn" data-act="closeModal" aria-label="Закрыть">${ic('x')}</button></div><div class="modal-bd stack-12">${body}</div>${foot ? `<div class="modal-ft">${foot}</div>` : ''}</div></div>`;
+    const wrap = (title, body, foot, label) => `<div class="scrim" data-act="closeModal"><div class="modal lk-modal" role="dialog" aria-modal="true" aria-label="${esc(label || title)}" data-stop><div class="modal-hd"><span class="h3">${esc(title)}</span><button class="icon-btn" data-act="closeModal" aria-label="Закрыть">${ic('x')}</button></div><div class="modal-bd stack-12">${body}</div>${foot ? `<div class="modal-ft">${foot}</div>` : ''}</div></div>`;
     if (m.pay && orderSafe(lkGet(m.pay))) {
       const o = lkGet(m.pay);
       return wrap(`Оплата заказа №${o.no}`, `<div class="reqs"><div class="req"><span class="c2">Товары и доставка</span><span class="req-v sb">${fmt(lkTotal(o) - lkFee(o))}</span></div><div class="req"><span class="c2">Безопасная сделка ×${o.lines.reduce((a, l) => a + l.qty, 0)}</span><span class="req-v sb">${fmt(lkFee(o))}</span></div></div><div class="note ok">${ic('shield')}<div class="body">Деньги хранятся у нас, пока вы не получите заказ. Чек загружать не нужно</div></div>`, `<button class="btn primary lg block" data-act="safePay">Оплатить ${fmt(lkTotal(o))}</button>`);
     }
     if (m.pay) {
       const o = lkGet(m.pay); const s = SELLERS[lkSeller(o)];
-      const row = (k, v, copy) => `<div class="req"><span class="c2">${k}</span><span class="req-v sb">${esc(v)}</span><button class="lk-copy" aria-label="Скопировать: ${esc(k)}" data-act="copy" data-v="${esc(copy || v)}"><svg class="i" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg></button></div>`;
+      const row = (k, v, copy) => `<div class="req"><span class="c2">${k}</span><span class="req-v sb">${esc(v)}</span>${copyButton(`Скопировать ${k.toLowerCase()}`, copy || v)}</div>`;
       return wrap(`Оплата заказа №${o.no}`, `<div class="note warn">${ic('alert')}<div class="body">Оплатите до ${esc(lkDeadline(o))}, иначе заказ отменится</div></div>
-        <div class="reqs">${row('Сумма', fmt(lkTotal(o)), String(lkTotal(o)))}${row('Номер карты', '2200 1234 5678 9012')}${row('Получатель', `${s.name}, Иван П.`)}</div>
+        <div class="reqs">${row('Сумма', fmt(lkTotal(o)), String(lkTotal(o)))}${row('Номер карты', '2200 1234 5678 9012')}${row('Телефон для СБП', '+7 900 000-00-00', '+79000000000')}${row('Получатель', `${s.name}, Иван П.`)}</div>
         ${rcBlock()}`, `<button class="btn primary lg block ${ui.rcBusy ? 'is-loading' : ''}" data-act="rcSend">${ui.rcBusy ? '<span class="spin"></span>' : 'Отправить чек'}</button>`);
     }
+    if (m.dispute || m.cfm === 'openDispute') {
+      const o = lkGet(m.dispute || m.no);
+      if (!o) return '';
+      const opened = o.st === 'dispute';
+      const seller = SELLERS[lkSeller(o)];
+      const bySeller = o.by === 'seller';
+      const order = `<div class="dispute-order"><h3 class="h3">Заказ №${o.no}</h3>${copyButton('Скопировать номер заказа', o.no)}</div>`;
+      const sellerStep = `<section class="dispute-step"><div><h3 class="sb">${bySeller ? 'Свяжитесь с пользователем по следующим контактам и уточните причину открытия спора' : 'Свяжитесь с продавцом'}</h3><p class="c2">${esc(seller.name)}</p></div>${sellerContacts(o)}</section>`;
+      if (!opened) return wrap('Открыть спор', `${order}<p>Сначала попробуйте договориться с продавцом. Если вопрос не решился, опишите проблему и откройте спор</p>${sellerStep}<form id="openDispute" data-form="openDispute"><label class="fld"><span class="lbl">Причина спора</span><textarea class="inp" name="reason" rows="3" maxlength="1000" required placeholder="Что случилось с заказом?">${esc(m.draft)}</textarea><span class="hint">Продавец увидит причину в заказе</span></label></form>`, '<button type="submit" form="openDispute" class="btn primary">Открыть спор</button><button class="btn ghost" data-act="closeModal">Отменить</button>');
+      const reason = o.disputeReason ? `<div class="dispute-reason"><p class="sb">Причина спора</p><p>${esc(o.disputeReason)}</p></div>` : '';
+      const support = `<section class="dispute-step"><h3 class="sb">Обратитесь в поддержку, если вопрос остался</h3><p class="c2">Укажите номер заказа ${o.no} и опишите, что произошло</p>${supportChannels(o)}</section>`;
+      const close = canCloseDispute(o) ? `<button class="btn secondary" data-act="cfm" data-k="closeDispute" data-no="${o.no}">${o.by === 'auto' ? 'Заказ получен' : 'Закрыть спор'}</button>` : '';
+      const footer = bySeller ? '' : `<button class="btn ghost" data-act="closeModal">Назад</button>${close}`;
+      return wrap(lkOrderNote(o).h, `${order}${reason}${sellerStep}${support}`, footer);
+    }
     if (m.cfm) {
-      const O = m.no ? lkGet(m.no) : null; const T = { got: ['Подтвердить получение?', O && orderSafe(O) ? 'После подтверждения продавец получит деньги, а открыть спор будет нельзя' : 'После подтверждения нельзя будет открыть спор. Открыть спор можно здесь, если что-то не так', 'Заказ получен', 'primary'], openDispute: ['Открыть спор?', 'Напишите нам на почту: укажите номер заказа и опишите причину', 'Открыть спор', 'primary'], cancel: ['Отменить заказ?', 'Заказ отменится для вас и продавца. Вернуть его будет нельзя', 'Отменить заказ', 'primary'], askCancel: ['Запросить отмену?', 'Продавец получит запрос. Заказ отменится, если он согласится, и он вернёт деньги напрямую', 'Отправить запрос', 'primary'], closeDispute: ['Закрыть спор?', 'Заказ вернётся в статус «Отправлен»', 'Закрыть спор', 'primary'], dropLot: ['Отказаться от лота?', 'За отказ от выигранного лота спишется штраф. Лот вернётся продавцу', 'Отказаться', 'primary'] }[m.cfm];
+      const O = m.no ? lkGet(m.no) : null;
+      const close = O && disputeResolution(O) === 'got' ? 'Заказ перейдёт в статус «Получен»' : 'Статус заказа обновится';
+      const T = { got: ['Подтвердить получение?', O && orderSafe(O) ? 'После подтверждения продавец получит деньги, а открыть спор будет нельзя' : 'После подтверждения спор по заказу будет недоступен', 'Заказ получен'], cancel: ['Отменить заказ?', 'Заказ отменится для вас и продавца. Вернуть его будет нельзя', 'Отменить заказ'], askCancel: ['Запросить отмену?', 'Продавец получит запрос. Заказ отменится, если он согласится, и он вернёт деньги напрямую', 'Отправить запрос'], closeDispute: [O?.by === 'auto' ? 'Подтвердить получение?' : 'Закрыть спор?', close, O?.by === 'auto' ? 'Заказ получен' : 'Закрыть спор'], dropLot: ['Отказаться от лота?', 'За отказ от выигранного лота спишется штраф. Лот вернётся продавцу', 'Отказаться'] }[m.cfm];
       const alt = m.cfm === 'got' ? `<button class="btn secondary block" data-act="cfm" data-k="openDispute" data-no="${m.no}">Открыть спор</button>` : '';
       return wrap(T[0], `<p class="c2">${esc(T[1])}</p>`, `<button class="btn primary block" data-act="cfmDo" data-k="${m.cfm}">${T[2]}</button>${alt}<button class="btn ghost block" data-act="closeModal">Назад</button>`);
     }
@@ -1686,14 +1881,6 @@
         <label class="fld ${r.errT ? 'err' : ''}"><span class="lbl">Ваш отзыв</span><textarea class="inp" aria-invalid="${!!r.errT}" id="revText" rows="4">${esc(r.text || '')}</textarea>${r.errT ? `<span class="err-t">Напишите отзыв</span>` : ''}</label>
         <button class="linkbtn" data-act="soon" data-text="Прикрепление изображений как на сайте">${ic('clip', 16)}Добавить изображения</button>`, `<button class="btn primary lg block" data-act="revSend">Опубликовать</button>`);
     }
-    if (m.bidsOf) {
-      const a = byAny(m.bidsOf); const l = lotInfo(a); const n = Math.min(l.bids, 6);
-      const rows = Array.from({ length: n }, (_, i) => {
-        const price = l.history?.[i] ?? l.price - i * l.step;
-        return `<div class="req"><span class="c2">${l.ls.my === price ? 'Вы' : `User${51234 - i * 73}`}</span><span class="req-v sb">${fmt(price)}</span><span class="t12 c3">${atH(-(i + 1) * 3)}</span></div>`;
-      }).join('');
-      return wrap(`Ставки: ${l.bids}`, n ? `<div class="reqs">${rows}</div>` : '<p class="c2">Ставок пока нет</p>');
-    }
     if (m.mail) {
       const sent = ui.mailSent;
       return wrap('Подтвердите почту', `<p class="c2">Для ставки нужна подтверждённая почта. ${sent ? 'Мы отправили код на ivanov@example.com' : 'Отправим код на ivanov@example.com'}</p>${sent ? `<label class="fld ${ui.mailErr ? 'err' : ''}"><span class="lbl">Код из письма</span><input class="inp" id="mailCode" aria-invalid="${!!ui.mailErr}" inputmode="numeric" value="${esc(ui.mailValue || '')}" placeholder="ХХХХ"></label>${ui.mailErr ? `<p class="err-t">${ic('alert', 14)}<span>${esc(ui.mailErr)}</span></p>` : ''}<button class="linkbtn" data-act="soon" data-text="Код отправлен ещё раз">Отправить код ещё раз</button>` : ''}`, sent ? `<button class="btn primary lg block" data-act="mailDo">Подтвердить и продолжить</button>` : `<button class="btn primary lg block" data-act="mailSend">Отправить код</button>`);
@@ -1706,7 +1893,7 @@
   const MAX_BET = 1000000;
   function lotInfo(a) {
     const x = LOTX[a.id] || { step: 50 };
-    const q = route().q;
+    const r = route(); const q = r.name === 'lot' && r.id === a.id ? r.q : {};
     const saved = S.lot?.[a.id] || {};
     const example = q.example && LK_BIDS.find((bid) => bid.id === a.id && bid.example === q.example);
     const previous = (q.ended || q.mine) && LK_BIDS.find((bid) => bid.id === a.id && !bid.example);
@@ -1717,22 +1904,56 @@
       ls = previous?.st === 'wonDemo' ? { st: 'won', my: previous.my }
         : previous?.st === 'lost' ? { st: 'lost', my: previous.my } : { st: 'closed' };
     }
+    const liveEnd = T0 + a.hours * 3600000;
+    if (Date.now() >= liveEnd && !['won', 'lost', 'reserve', 'ended', 'closed'].includes(ls.st)) {
+      ls = { ...ls, st: x.reserve && (ls.price || a.price) < x.reserve ? 'reserve' : 'closed' };
+    }
     const price = ls.price || a.price;
     const liveCount = a.bids + (ls.n || 0);
     const history = !liveCount && ls.st === 'lost' && ls.my < price ? [price, ls.my] : null;
     const bids = ls.st === 'ended' && !ls.my ? 0 : history?.length ?? liveCount;
-    return { x, ls, price, bids, history, step: x.step, next: bids ? price + x.step : price, end: T0 + a.hours * 3600000, over: ['won', 'lost', 'reserve', 'ended', 'closed'].includes(ls.st) };
+    const over = ['won', 'lost', 'reserve', 'ended', 'closed'].includes(ls.st);
+    const end = q.ended ? bidEnd(example || previous, a, true) : over ? ls.endedAt || (Date.now() >= liveEnd ? liveEnd : T0) : liveEnd;
+    return { x, ls, price, bids, history, step: x.step, next: bids ? price + x.step : price, end, over };
+  }
+  function bidHistory(l) {
+    const rows = Array.from({ length: l.bids }, (_, i) => {
+      const price = l.history?.[i] ?? Math.max(l.step, l.price - i * l.step);
+      const mine = l.ls.my === price && i === 0;
+      const user = `User${51234 - i * 73}`;
+      const name = mine ? '<span class="sb">Вы</span>' : `<a class="link sb" href="#/bidder/${user}" target="_blank" rel="noopener">${user}</a>`;
+      return `<li><span class="ava sm" aria-hidden="true">${mine ? esc(myName()[0]) : user[0]}</span><div class="bid-history-person">${name}<span class="t12 c2">${dateStr(new Date(Math.min(l.end, T0) - (i + 1) * 1800000))}</span></div><strong>${fmt(price)}</strong></li>`;
+    }).join('');
+    return `<section class="bid-history" id="bid-history" popover="auto" aria-labelledby="bid-history-title"><div class="between"><h2 class="h3" id="bid-history-title">История ставок</h2><button class="icon-btn" type="button" popovertarget="bid-history" popovertargetaction="hide" aria-label="Закрыть историю ставок">${ic('x', 16)}</button></div>${l.bids ? `<ol class="bid-history-list">${rows}</ol>` : '<p class="c2">Ставок пока нет</p>'}</section>`;
+  }
+  function positionBidHistory() {
+    const pop = appEl.querySelector('#bid-history');
+    const anchor = appEl.querySelector('.bid-history-trigger');
+    if (!pop || !anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const width = Math.min(360, window.innerWidth - 24);
+    const below = window.innerHeight - rect.bottom - 20;
+    const above = rect.top - 20;
+    const aboveAnchor = below < 220 && above > below;
+    pop.style.left = `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`;
+    pop.style.top = aboveAnchor ? 'auto' : `${Math.max(8, rect.bottom + 8)}px`;
+    pop.style.bottom = aboveAnchor ? `${Math.max(8, window.innerHeight - rect.top + 8)}px` : 'auto';
+    pop.style.maxHeight = `${Math.max(110, aboveAnchor ? above : below)}px`;
+  }
+  function pageBidder(r) {
+    const name = /^User\d+$/.test(r.id) ? r.id : '';
+    return `<div class="wrap page"><section class="card row"><span class="ava" aria-hidden="true">U</span><h1 class="h1">${name || 'Участник торгов'}</h1></section></div>`;
   }
   const isOwnLot = (a) => role() === 'seller' && a.seller === OWN_SELLER;
   function bidPanel(a) {
     const l = lotInfo(a); const s = SELLERS[a.seller]; const x = l.x; const ls = l.ls; const own = isOwnLot(a);
     const urgent = l.end - Date.now() <= URGENT_MS;
     const dl = s.deliveries.map((d) => DELIVERY[d].title).join(', ');
-    const reserve = x.reserve ? `<span class="tag ${l.price >= x.reserve ? 'ok' : 'warn'}">${l.price >= x.reserve ? 'Резерв достигнут' : 'Резерв не достигнут'}</span>` : '';
+    const reserve = x.reserve && l.price >= x.reserve ? '<span class="tag ok">Резерв достигнут</span>' : '';
     const cell = (k, t) => `<span><b data-c="${k}"></b><i>${t}</i></span>`;
-    const head = l.over ? `<div class="bid-end"><span class="sb">Торги завершены</span><span class="t12 c2">${atH(-2)}</span></div>`
+    const head = l.over ? `<div class="bid-end"><span class="sb">Торги завершены</span><span class="t12 c2">${dateStr(new Date(l.end))}</span></div>`
       : `<div class="bt-cells ${urgent ? 'urgent' : ''}" data-cells="${l.end}"><p class="bt-l">До конца торгов</p><div class="bt-row">${cell('h', 'часов')}${cell('m', 'минут')}${cell('s', 'секунд')}</div></div>`;
-    const meta = `<button class="linkbtn" data-act="bidsOpen" data-id="${a.id}">${l.bids ? `${l.bids} ${plural(l.bids, 'ставка', 'ставки', 'ставок')}` : 'Ставок пока нет'}</button>${reserve}`;
+    const meta = `<button class="btn secondary sm bid-history-trigger" type="button" popovertarget="bid-history">${ic('list', 16)}${l.bids} ${plural(l.bids, 'ставка', 'ставки', 'ставок')}</button>${bidHistory(l)}${reserve}`;
     const priceL = `<div><p class="t12 c2">${l.bids ? (l.over ? 'Последняя ставка' : 'Текущая ставка') : 'Стартовая цена'}</p><p class="price-big">${fmt(l.price)}</p></div>`;
     const price = `<div class="bid-now">${priceL}<div class="bid-meta">${meta}</div></div>`;
     let note = '';
@@ -1744,7 +1965,7 @@
         <button class="btn primary lg block" data-act="wonGo" data-id="${a.id}" data-p="${ls.my}">Перейти в корзину</button>`;
     }
     if (ls.st === 'lost') note = `<div class="note info">${ic('info')}<div class="body">Лот выиграл другой участник. Ваша ставка ${fmt(ls.my)}</div></div><a class="btn secondary lg block" href="#/catalog" data-act="tab" data-v="auc">Другие аукционы</a>`;
-    if (ls.st === 'reserve') note = `<div class="note warn">${ic('alert')}<div class="body">Резерв не достигнут: лот не продан, штрафа нет. Решение за продавцом</div></div>`;
+    if (ls.st === 'reserve' || (l.over && x.reserve && l.price < x.reserve && !['won', 'lost'].includes(ls.st))) note = `<div class="note warn">${ic('alert')}<div class="body">Резерв не достигнут: лот не продан, штрафа нет. Решение за продавцом</div></div>`;
     if (ls.st === 'ended' && !ls.my) note = `<div class="note info">${ic('info')}<div class="body">Торги завершились без ставок</div></div>`;
     if (own) note = `<div class="note info">${ic('info')}<div class="body">Это ваш аукцион: ставить на него нельзя. Участников и ставки видно здесь</div></div>`;
     let form = '';
@@ -1761,7 +1982,7 @@
             <button class="linkbtn bid-arm-e" data-act="bidBack">Изменить сумму</button>
           </div>`
           : `<div class="bid-f"><label class="lbl" for="bidI">Ваша ставка, ₽</label><div class="bid-row"><input class="inp" id="bidI" aria-invalid="${!!ui.bidErr}" inputmode="numeric" value="${esc(ui.bidV !== undefined ? ui.bidV : l.next)}"><button class="btn primary" data-act="${isAuth() ? 'bidGo' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы сделать ставку"'}>Сделать ставку</button></div>
-          ${ui.bidErr ? `<p class="err-t" role="alert">${ic('alert', 14)}<span>${esc(ui.bidErr)}</span></p>` : `<p class="hint">От ${fmt(l.next)}, шаг от ${fmt(l.step)}</p>`}</div>
+          ${ui.bidErr ? `<p class="err-t" role="alert">${ic('alert', 14)}<span>${esc(ui.bidErr)}</span></p>` : `<p class="hint">Минимум ${fmt(l.next)} · шаг ${fmt(l.step)}</p>`}</div>
           ${isAuth() ? `<button class="linkbtn" data-act="autoT" aria-expanded="${!!ui.autoOpen}">Автоставка ${ic(ui.autoOpen ? 'up' : 'down', 16)}</button>
           ${ui.autoOpen ? `<div class="bid-auto"><p class="t12 c2">Поднимем вашу ставку на шаг, когда её перебьют, но не выше этой суммы</p><div class="row"><input class="inp" id="autoI" inputmode="numeric" placeholder="Сумма, ₽" aria-label="Сумма автоставки" value="${esc(ls.auto || '')}"><button class="btn secondary" data-act="autoGo">Сохранить</button></div>${ui.autoErr ? `<p class="err-t">${ic('alert', 14)}<span>${esc(ui.autoErr)}</span></p>` : ''}</div>` : ''}` : ''}
           ${x.blitz ? `<button class="btn lg block blitz" data-act="${isAuth() ? 'blitz' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы купить лот"'}>Купить по блиц-цене ${fmt(x.blitz)}</button>` : ''}`;
@@ -1771,12 +1992,12 @@
       ${head}${price}${note}${form}
       <ul class="facts">
         <li>${ic('truck')}<span><b>Доставка.</b> ${esc(dl)}. Стоимость подтвердит продавец</span></li>
-        ${own || l.over ? '' : `<li>${ic('alert')}<span>Если выиграете, оформите заказ за 48 часов, иначе спишется штраф. Ставку отменить нельзя</span></li>`}
+        ${own || l.over ? '' : `<li>${ic('info')}<span>После победы у вас будет 48 часов на оформление заказа. Ставку отменить нельзя</span></li>`}
       </ul>`;
   }
   function pageLot(r) {
     const a = byAny(r.id) || AUCTIONS[0]; const s = SELLERS[a.seller];
-    const others = AUCTIONS.filter((x) => x.id !== a.id).slice(0, 4);
+    const others = relatedLots(a.id);
     const tabs = [['desc', 'Описание']].concat((a.specs || []).length ? [['specs', 'Характеристики']] : [], [['talk', 'Обсуждение']]);
     // В полном примере Leman Russ первые три строки описания показаны одним абзацем.
     const details = a.id === 'a-leman' && a.text?.length >= 3
@@ -1793,8 +2014,21 @@
           <div class="tab-body">${body}</div>
         </div>
       </div>
-      ${others.length ? `<section class="sec lot-related"><div class="sec-hd"><h2 class="h2">Другие аукционы</h2><a class="row-l" href="#/catalog" data-act="tab" data-v="auc">Посмотреть все ${ic('right', 14)}</a></div><div class="lot-related-grid">${others.map(acard).join('')}</div></section>` : ''}
+      ${others.length ? `<section class="sec lot-related" aria-labelledby="other-lots"><div class="sec-hd"><h2 class="h2" id="other-lots">Другие аукционы</h2></div><div class="lot-related-grid">${others.slice(0, ui.lotFeedCount || 6).map(acard).join('')}</div>${others.length > (ui.lotFeedCount || 6) ? '<button class="btn secondary lot-feed-next" data-act="lotFeedMore">Загрузить ещё аукционы</button>' : ''}</section>` : ''}
     </div>`;
+  }
+  const relatedLots = id => AUCTIONS.concat(FEED_LOTS).filter(a => a.id !== id);
+  let feedObserver;
+  function extendLotFeed() {
+    const next = appEl.querySelector('.lot-feed-next');
+    const grid = next?.previousElementSibling;
+    if (!grid) return;
+    const lots = relatedLots(route().id);
+    const count = grid.childElementCount;
+    grid.insertAdjacentHTML('beforeend', lots.slice(count, count + 6).map(acard).join(''));
+    ui.lotFeedCount = grid.childElementCount;
+    typo(grid); tick();
+    if (ui.lotFeedCount >= lots.length) { feedObserver?.disconnect(); next.remove(); }
   }
   function lotSticky(a) {
     const l = lotInfo(a);
@@ -1804,6 +2038,7 @@
   }
 
   /* ---------- ЛК: торги ---------- */
+  const BID_PAGE_SIZE = 12;
   const LK_BIDS = [
     { id: 'a-leman', st: 'lead', my: 900 },
     { id: 'a-leman', st: 'lead', my: 900, auto: 1400, example: 'auto' },
@@ -1812,29 +2047,38 @@
     { id: 'a-deathwatch', st: 'lost', my: 350 },
     { id: 'a-leman', st: 'reserve', my: 900, example: 'reserve' },
     { id: 'a-guilliman', st: 'ended', my: 300, example: 'ended' },
+    // Дополнительные примеры, чтобы в прототипе можно было проверить вторую страницу.
+    ...FEED_LOTS.slice(0, 6).map((lot) => ({ id: lot.id, st: 'lead', my: lot.price })),
   ];
+  function bidEnd(b, a, done) {
+    if (!done) return T0 + a.hours * 3600000;
+    const offset = { reserve: 4, ended: 7, lost: 13, wonDemo: 2 }[b?.st] || 2;
+    return b?.endedAt || T0 - offset * 3600000;
+  }
   function pageLkBids() {
-    const tab = ui.bidTab || 'all'; const res = ui.bidRes || 'all';
+    const tab = ui.bidTab || 'all'; const f = lkFilters('auctions'); const res = f.result || 'all';
     const data = S.flags.noBids ? [] : LK_BIDS.map((b) => {
       const ls = S.lot?.[b.id];
       return !b.example && ls?.st ? { ...b, ...ls, my: ls.my || b.my } : b;
     });
     const done = (b) => ['won', 'wonDemo', 'lost', 'reserve', 'ended'].includes(b.st);
     const win = (b) => ['won', 'wonDemo'].includes(b.st);
-    const list = data.filter((b) => (tab === 'all' || (tab === 'on' ? !done(b) : done(b))) && (res === 'all' || (res === 'win' ? win(b) : done(b) && !win(b))));
+    const list = data.filter((b) => { const lot = byAny(b.id); return (tab === 'all' || (tab === 'on' ? !done(b) : done(b))) && (res === 'all' || (res === 'win' ? win(b) : done(b) && !win(b))) && lkInRange(f, bidEnd(b, lot, done(b)), b.price ?? lot.price); });
     const TAG = { lead: ['ok', 'Вы лидируете'], outbid: ['act', 'Ставку перебили'], won: ['ok', 'Вы выиграли'], wonDemo: ['ok', 'Вы выиграли'], lost: ['mute', 'Лот у другого участника'], reserve: ['mute', 'Резерв не достигнут'], ended: ['mute', 'Завершён'] };
     const card = (b) => {
-      const a = byAny(b.id); const l = lotInfo(a); const t = TAG[b.st] || ['wait', 'Идут торги'];
+      const a = byAny(b.id); const t = TAG[b.st] || ['wait', 'Идут торги'];
+      const end = bidEnd(b, a, done(b));
       const url = `#/lot/${a.id}${done(b) ? '?ended=1' : '?mine=1'}${b.example ? `&example=${b.example}` : ''}`;
       const need = win(b) && !(S.wonDone || []).includes(b.id);
       const cta = b.st === 'outbid' ? `<a class="btn primary" href="${url}">Поставить снова</a>` : need ? `<button class="btn primary" data-act="wonGo" data-id="${a.id}" data-p="${b.my}">Оформить заказ</button>` : `<a class="btn secondary" href="${url}">Открыть лот</a>`;
-      return `<article class="ord card lk-bid-card"><header class="ord-hd"><div><h2 class="h3">${esc(a.title)}</h2><p class="t12 c3">${esc(SELLERS[a.seller].name)}</p></div><span class="ost ${t[0]}">${t[1]}</span></header>
-        <div class="ord-items"><a class="ord-it" href="${url}"><img src="${a.img}" alt=""><span class="bid-rows"><span><span class="c2">Ваша ставка</span> <b>${fmt(b.my)}</b></span><span><span class="c2">${done(b) ? 'Последняя ставка' : 'Текущая'}</span> <b>${fmt(b.price ?? a.price)}</b></span>${b.auto ? `<span><span class="c2">Автоставка</span> <b>${fmt(b.auto)}</b></span>` : ''}${done(b) ? '' : `<span><span class="c2">До конца</span> <b data-end="${l.end}"></b></span>`}${need ? '<span class="ord-need">Оформите заказ за 48 часов</span>' : ''}</span></a></div>
-        <div class="ord-ft">${cta}</div></article>`;
+      return `<article class="card bid-tile"><a class="bid-tile-photo" href="${url}" aria-label="${esc(a.title)}"><img src="${a.img}" alt="" loading="lazy">${done(b) ? '' : auctionTimer(end)}</a>
+      <div class="bid-tile-body"><span class="ost ${t[0]}">${t[1]}</span><h2 class="h3"><a href="${url}">${esc(a.title)}</a></h2><p class="t12 c2">${esc(SELLERS[a.seller].name)}</p>
+        <dl class="bid-tile-spec"><div><dt>Ваша ставка</dt><dd>${fmt(b.my)}</dd></div><div><dt>${done(b) ? 'Последняя ставка' : 'Текущая ставка'}</dt><dd>${fmt(b.price ?? a.price)}</dd></div>${b.auto ? `<div><dt>Автоставка</dt><dd>${fmt(b.auto)}</dd></div>` : ''}<div><dt>${done(b) ? 'Завершился' : 'Завершится'}</dt><dd>${dateStr(new Date(end))}</dd></div></dl>${need ? '<p class="ord-need">Оформите заказ за 48 часов</p>' : ''}<div class="ord-ft">${cta}</div></div></article>`;
     };
     return lkShell('auctions', `<h1 class="h1" style="margin-bottom:12px">Торги</h1>
-      ${data.length ? `<div class="lk-bar lk-bid-bar"><div class="tabs-seg scroll-x bid-tabs">${[['all', 'Все'], ['on', 'Активные'], ['off', 'Завершённые']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="bidTab" data-v="${k}">${l}</button>`).join('')}</div>${dd('bidRes', res, [['all', 'Любой итог'], ['win', 'Выигранные'], ['lose', 'Проигранные']], { aria: 'Итог торгов' })}</div>
-      ${list.length ? `<div class="stack-12">${list.map(card).join('')}</div>` : `<div class="empty"><p class="h3">Ничего не найдено</p><p class="c2">Выберите другой фильтр</p></div>`}`
+      ${data.length ? `<div class="lk-bar lk-bid-bar"><div class="tabs-seg scroll-x bid-tabs">${[['all', 'Все'], ['on', 'Активные'], ['off', 'Завершённые']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="bidTab" data-v="${k}">${l}</button>`).join('')}</div></div>
+      <div class="lk-flt lk-flt-bids">${dd('bidRes', res, [['all', 'Итог'], ['win', 'Выигранные'], ['lose', 'Проигранные']], { aria: 'Итог торгов' })}${lkRange('auctions', 'date', 'Дата окончания')}${lkRange('auctions', 'price', 'Цена')}</div>
+      ${list.length ? lkPage('auctions', list, BID_PAGE_SIZE, card, 'bid-tile-grid') : `<div class="empty"><p class="h3">Ничего не найдено</p><p class="c2">Измените фильтры</p><button class="btn secondary" data-act="bidReset">Сбросить фильтры</button></div>`}`
         : `<div class="empty"><div class="ico">${ic('gavel', 28)}</div><p class="h3">Вы пока не участвовали в торгах</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши ставки и выигранные лоты</p><a class="btn primary" href="#/catalog" data-act="tab" data-v="auc">К торгам</a></div>`}`);
   }
 
@@ -1890,10 +2134,11 @@
         <div class="modal-ft"><button class="btn primary" data-act="fixCheckout">Исправить</button></div></div></div>`;
     }
     h += lkModals();
-    if (ui.modal && ui.modal.report) {
-      h += `<div class="scrim" data-act="closeModal"><div class="modal" role="dialog" aria-label="Жалоба" data-stop><div class="modal-hd"><span class="h3">Пожаловаться на объявление</span><button class="icon-btn" data-act="closeModal" aria-label="Закрыть">${ic('x')}</button></div>
-        <div class="modal-bd stack-12"><p class="c2">Сообщите нам причину, по которой объявление нужно удалить или исправить:</p><div class="opt-list">${REPORT.map((t) => `<button type="button" class="opt" style="text-align:left" data-act="reportDo"><span class="main">${esc(t)}</span></button>`).join('')}</div></div>
-        <div class="modal-ft"><button class="btn ghost block" data-act="closeModal">Отмена</button></div></div></div>`;
+    if (ui.modal?.report) {
+      const { reason, comment } = ui.modal.report;
+      h += `<div class="scrim" data-act="closeModal"><form class="modal" role="dialog" aria-modal="true" aria-labelledby="report-title" data-stop data-form="report"><div class="modal-hd"><h2 class="h3" id="report-title">Пожаловаться на объявление</h2><button type="button" class="icon-btn" data-act="closeModal" aria-label="Закрыть">${ic('x')}</button></div>
+        <div class="modal-bd stack-12">${reason === undefined ? `<p class="c2">Выберите причину жалобы</p><div class="opt-list">${REPORT.map((t, i) => `<button type="button" class="opt report-reason" data-act="reportPick" data-v="${i}"><span class="main">${esc(t)}</span>${ic('right', 16)}</button>`).join('')}</div>` : `<div class="between report-picked"><span class="sb">${esc(REPORT[reason])}</span><button type="button" class="linkbtn" data-act="reportBack">Изменить</button></div><label class="fld"><span class="lbl">Комментарий <em>необязательно</em></span><textarea class="inp" name="comment" rows="3" maxlength="1000" placeholder="Расскажите, что не так с объявлением">${esc(comment)}</textarea></label>`}</div>
+        ${reason === undefined ? '' : '<div class="modal-ft"><button type="submit" class="btn primary">Отправить жалобу</button></div>'}</form></div>`;
     }
     if (ui.modal && ui.modal.pvz) {
       const sid = ui.modal.pvz;
@@ -1911,7 +2156,7 @@
     typo(ovEl);
     const nw = ovEl.querySelector('.modal-bd, .drawer-bd'); if (nw) nw.scrollTop = top;
     document.body.classList.toggle('lock', !!(ui.drawer || ui.modal || ui.lb !== null));
-    appEl.inert = !!ui.modal?.filters;
+    appEl.inert = !!(ui.modal?.filters || ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute');
   }
   function toast(text, href, label, act) {
     ui.toast = { text, href, label, act }; overlay();
@@ -1919,7 +2164,7 @@
   }
 
   /* ---------- Рендер ---------- */
-  const PAGES = { home: pageHome, catalog: pageCatalog, item: pageItem, cart: pageCart, checkout: pageCheckout, success: pageSuccess, reviews: pageSellerReviews, lk: pageLk, lot: pageLot };
+  const PAGES = { home: pageHome, catalog: pageCatalog, item: pageItem, cart: pageCart, checkout: pageCheckout, success: pageSuccess, reviews: pageSellerReviews, lk: pageLk, lot: pageLot, bidder: pageBidder };
   function itemSticky(it) {
     if (isOwn(it)) return `<div class="sticky-bar"><div class="sum"><b>${fmt(it.price)}</b><span class="t12 c3">${S.flags.soldOut ? 'Нет в наличии' : stockTxt(it)}</span></div>${ownEdit('secondary lg')}</div>`;
     if (S.flags.soldOut) return `<div class="sticky-bar"><div class="sum"><b>${fmt(it.price)}</b><span class="t12 c3">Нет в наличии</span></div><a class="btn secondary lg" href="#/catalog" data-act="nodeq" data-v="${esc(it.cat)}">Похожие товары</a></div>`;
@@ -1931,8 +2176,18 @@
     if (r.name === 'item' && r.id) S.viewed = [r.id].concat(S.viewed.filter((x) => x !== r.id)).slice(0, 8);
     const page = (PAGES[r.name] || pageHome)(r);
     const panelScroll = appEl.querySelector('.cat-side')?.scrollTop || 0;
+    const tabsScroll = appEl.querySelector('.tabs')?.scrollLeft || 0;
+    const railOffsets = Array.from(appEl.querySelectorAll('.cart-rail'), rail => [rail.getAttribute('aria-labelledby'), rail.scrollLeft]);
     appEl.innerHTML = header(r) + `<main>${page}</main>` + footer(r);
     if (panelScroll && r.name === 'catalog') appEl.querySelector('.cat-side').scrollTop = panelScroll;
+    if (tabsScroll && !ui.resetScroll && ['lot', 'item'].includes(r.name)) appEl.querySelector('.tabs').scrollLeft = tabsScroll;
+    if (r.name === 'cart') {
+      for (const [label, offset] of railOffsets) {
+        const rail = appEl.querySelector('.cart-rail[aria-labelledby="' + label + '"]');
+        if (rail && offset) rail.scrollLeft = offset;
+      }
+    }
+    ui.resetScroll = false;
     const lotA = r.name === 'lot' ? (byAny(r.id) || AUCTIONS[0]) : null;
     const lotBar = lotA ? lotSticky(lotA) : '';
     const hasSticky = (r.name === 'cart' && S.cart.length) || r.name === 'checkout' || r.name === 'item' || !!lotBar;
@@ -1944,14 +2199,49 @@
     typo(appEl); overlay(); tick(); bindAfter(r); clampFit(); notify(); placeTip();
   }
   function bindAfter(r) {
-    if (r.name !== 'item') return;
+    feedObserver?.disconnect();
+    appEl.querySelectorAll('.lk-range').forEach(range => range.addEventListener('toggle', () => {
+      if (!range.open) return;
+      positionLkRange(range);
+      const form = range.querySelector('form[data-key="date"]');
+      if (!form || form.dataset.month) return;
+      form.dataset.dateEdge = form.elements.from.value && !form.elements.to.value ? 'to' : 'from';
+      drawLkCalendar(form);
+    }));
+    appEl.querySelectorAll('.cart-rail').forEach(viewed => {
+      function loopViewed() {
+        if (!viewed.isConnected) return;
+        const step = viewedStep(viewed);
+        if (!step || viewed.scrollWidth <= viewed.clientWidth) return;
+        const end = viewed.scrollWidth - viewed.clientWidth;
+        if (end - viewed.scrollLeft < step / 3) rotateViewed(viewed, 1);
+        else if (viewed.scrollLeft < step / 3) rotateViewed(viewed, -1);
+      }
+      if ('onscrollend' in viewed) viewed.addEventListener('scrollend', loopViewed);
+      else {
+        let pause;
+        viewed.addEventListener('scroll', () => {
+          clearTimeout(pause);
+          pause = setTimeout(loopViewed, 120);
+        }, { passive: true });
+      }
+    });
+    if (r.name === 'lot') {
+      const next = appEl.querySelector('.lot-feed-next');
+      if (next && 'IntersectionObserver' in window) {
+        feedObserver = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) extendLotFeed(); }, { rootMargin: '240px' });
+        feedObserver.observe(next);
+      }
+      appEl.querySelector('#bid-history')?.addEventListener('beforetoggle', (ev) => { if (ev.newState === 'open') positionBidHistory(); });
+    }
+    if (!['item', 'lot'].includes(r.name)) return;
     const st = document.getElementById('strip'); if (!st) return;
     st.scrollLeft = ui.photo * st.clientWidth;
     st.addEventListener('scroll', () => {
       const i = Math.round(st.scrollLeft / st.clientWidth);
       if (i !== ui.photo) {
         ui.photo = i;
-        const c = document.getElementById('galCount'); if (c) c.textContent = `${i + 1} / ${byId(r.id).photos.length}`;
+        const c = document.getElementById('galCount'); if (c) c.textContent = `${i + 1} / ${byAny(r.id).photos.length}`;
         document.querySelectorAll('.gal-thumbs button').forEach((b, k) => b.classList.toggle('on', k === i));
       }
     }, { passive: true });
@@ -2074,8 +2364,27 @@
     toLk() { go(S.orders && S.orders.length === 1 ? `#/lk/order/${S.orders[0].no}` : '#/lk/orders'); },
     contactSave() { toast('Контакт сохранён, его увидит продавец заказа'); },
     safePay() { lkPatch(ui.modal.pay, { st: 'paid', left: 120 }); ui.modal = null; render(); toast('Заказ оплачен, деньги у сервиса'); },
-    lkReset() { ui.lkQ = ''; ui.lkF = {}; ui.lkTab = 'all'; render(); document.getElementById('lkQ')?.focus(); },
-    lkTab(el) { ui.lkTab = el.dataset.v; render(); },
+    lkReset() { ui.lkQ = ''; ui.lkTab = 'all'; delete ui.lkFilters?.orders; render(); document.getElementById('lkQ')?.focus(); },
+    lkMoreFilters(el) {
+      ui.lkMoreFilters = !ui.lkMoreFilters;
+      el.setAttribute('aria-expanded', String(ui.lkMoreFilters));
+      document.getElementById('order-extra-filters').hidden = !ui.lkMoreFilters;
+    },
+    lkTab(el) {
+      ui.lkTab = el.dataset.v; setLkFilters('orders', {}); render();
+      appEl.querySelector('.lk-orders-bar [data-act="lkTab"].on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
+    lkPage(el) {
+      const { section, v } = el.dataset;
+      setLkFilters(section, {}); ui.lkFilters[section].page = +v; render();
+      document.getElementById('lk-results')?.scrollIntoView({ block: 'start' });
+      document.querySelector('.lk-pages [aria-current="page"]')?.focus({ preventScroll: true });
+    },
+    lkRangeReset(el) {
+      const { section, key } = el.dataset;
+      setLkFilters(section, { [key]: [] }); render();
+      document.querySelector(`#range-${section}-${key} summary`)?.focus({ preventScroll: true });
+    },
     payOpen(el) { ui.rc = null; ui.modal = { pay: +el.dataset.no }; overlay(); },
     rcClear() { ui.rc = null; overlay(); },
     rcSend() {
@@ -2088,15 +2397,31 @@
         lkPatch(ui.modal.pay, { st: 'paid', left: 48, receipt: ui.rc.name }); ui.modal = null; ui.rc = null; render(); toast('Чек отправлен. Продавец проверит оплату');
       }, 700);
     },
-    copy(el) { try { navigator.clipboard.writeText(el.dataset.v); } catch (e) { /* без буфера */ } toast('Скопировано'); },
-    cfm(el) { ui.modal = { cfm: el.dataset.k, no: +el.dataset.no, id: el.dataset.id }; overlay(); },
+    async copy(el) {
+      try { await navigator.clipboard.writeText(el.dataset.v); toast('Скопировано'); }
+      catch { toast('Не удалось скопировать'); }
+    },
+    cfm(el) {
+      ui.modal = { cfm: el.dataset.k, no: +el.dataset.no, id: el.dataset.id };
+      overlay();
+      ovEl.querySelector('.modal-hd button')?.focus({ preventScroll: true });
+    },
+    disputeView(el) {
+      ui.modal = { dispute: +el.dataset.no };
+      overlay(); ovEl.querySelector('.modal-hd button')?.focus({ preventScroll: true });
+    },
     cfmDo(el) {
       const k = el.dataset.k; const m = ui.modal;
       if (k === 'got') { lkPatch(m.no, { st: 'got' }); toast('Спасибо! Теперь можно оставить отзыв'); }
-      if (k === 'openDispute') { lkPatch(m.no, { st: 'dispute', stop: 5, by: 'buyer' }); toast('Спор открыт'); }
       if (k === 'cancel') { lkPatch(m.no, { st: 'cancel', stop: 1, why: 'Вы отменили заказ' }); toast('Заказ отменён'); }
       if (k === 'askCancel') { lkPatch(m.no, { cancelReq: true }); toast('Запрос отправлен продавцу'); }
-      if (k === 'closeDispute') { lkPatch(m.no, { st: 'sent', stop: undefined, left: 96 }); toast('Спор закрыт'); }
+      if (k === 'closeDispute') {
+        const o = lkGet(m.no);
+        if (o?.st === 'dispute' && canCloseDispute(o)) {
+          lkPatch(m.no, { st: disputeResolution(o), stop: undefined, by: undefined, disputeReason: undefined });
+          toast('Спор закрыт');
+        }
+      }
       if (k === 'dropLot') { S.cart = S.cart.filter((c) => c.id !== m.id); delete S.won[m.id]; save(); toast('Вы отказались от лота'); }
       ui.modal = null; render();
     },
@@ -2110,7 +2435,6 @@
       if (!r.stars || !text) { ui.rv = Object.assign({}, r, { text, errS: !r.stars, errT: !text }); overlay(); return; }
       lkPatch(ui.modal.rev, { review: { stars: r.stars, text } }); ui.modal = null; render(); toast('Отзыв опубликован');
     },
-    bidsOpen(el) { ui.modal = { bidsOf: el.dataset.id }; overlay(); },
     bidFocus() { const b = document.getElementById('bidBox'); if (b) b.scrollIntoView({ block: 'center' }); const i = document.getElementById('bidI'); if (i) i.focus(); },
     bidGo() {
       const a = byAny(route().id); const l = lotInfo(a); const v = parseInt((document.getElementById('bidI').value || '').replace(/\D/g, ''), 10) || 0;
@@ -2132,7 +2456,7 @@
       if (v < l.next) { ui.autoErr = `Автоставка должна быть не меньше ${fmt(l.next)}`; render(); return; }
       ui.autoErr = ''; ui.autoOpen = false; S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, l.ls, { auto: v, st: l.ls.st || 'lead', my: l.ls.my || l.next, price: l.ls.price || l.next, n: (l.ls.n || 0) + (l.ls.my ? 0 : 1) }); save(); render(); toast('Автоставка сохранена');
     },
-    blitz() { const a = byAny(route().id); winLot(a.id, LOTX[a.id].blitz); S.lot = S.lot || {}; S.lot[a.id] = { st: 'won', my: LOTX[a.id].blitz, price: LOTX[a.id].blitz }; save(); render(); toast('Лот ваш и уже в корзине'); },
+    blitz() { const a = byAny(route().id); winLot(a.id, LOTX[a.id].blitz); S.lot = S.lot || {}; S.lot[a.id] = { st: 'won', my: LOTX[a.id].blitz, price: LOTX[a.id].blitz, endedAt: Date.now() }; save(); render(); toast('Лот ваш и уже в корзине'); },
     mailSend() { ui.mailSent = true; overlay(); },
     mailDo() {
       const v = (document.getElementById('mailCode').value || '').trim();
@@ -2140,7 +2464,9 @@
       const amt = ui.modal.mail; S.flags.noEmail = false; ui.mailErr = ''; ui.modal = null; ui.bidArm = amt; save(); render(); toast('Почта подтверждена');
     },
     wonGo(el) { winLot(el.dataset.id, +el.dataset.p); save(); go('#/cart'); },
-    bidTab(el) { ui.bidTab = el.dataset.v; render(); },
+    bidTab(el) { ui.bidTab = el.dataset.v; setLkFilters('auctions', {}); render(); },
+    bidReset() { ui.bidTab = 'all'; delete ui.lkFilters?.auctions; render(); },
+    lotFeedMore() { extendLotFeed(); },
     login() { ui.drawer = false; ui.modal = { login: '' }; overlay(); },
     loginDo() { ui.modal = null; setRole('buyer'); save(); render(); toast('Вы вошли как User1'); },
     logout() { ui.modal = null; setRole('guest'); save(); render(); },
@@ -2148,9 +2474,20 @@
     sub(el) { const k = el.dataset.id; S.subs = S.subs || []; const on = S.subs.includes(k); S.subs = on ? S.subs.filter((x) => x !== k) : S.subs.concat(k); save(); render(); toast(on ? 'Подписка отменена' : 'Новые объявления продавца будут приходить в уведомления'); },
     blk(el) { const k = el.dataset.id; S.blks = S.blks || []; const on = S.blks.includes(k); S.blks = on ? S.blks.filter((x) => x !== k) : S.blks.concat(k); save(); render(); toast(on ? 'Продавец разблокирован' : 'Объявления продавца больше не будут вам показываться'); },
     loginFor(el) { ui.modal = { login: el.dataset.text }; overlay(); },
-    closeModal() { ui.modal = null; overlay(); },
-    report() { ui.modal = { report: true }; overlay(); },
-    reportDo() { ui.modal = null; toast('Спасибо, модераторы проверят объявление'); },
+    closeModal() {
+      const m = ui.modal;
+      ui.modal = null; overlay();
+      const origin = m?.report ? 'report' : m?.dispute ? 'disputeView' : m?.cfm === 'openDispute' ? 'cfm' : '';
+      if (origin) appEl.querySelector(`[data-act="${origin}"]${origin === 'cfm' ? '[data-k="openDispute"]' : ''}`)?.focus({ preventScroll: true });
+    },
+    report() { ui.modal = { report: { comment: '' } }; overlay(); ovEl.querySelector('.report-reason')?.focus(); },
+    reportPick(el) { ui.modal.report.reason = +el.dataset.v; overlay(); ovEl.querySelector('textarea[name="comment"]').focus(); },
+    reportBack() {
+      const report = ui.modal.report;
+      report.comment = ovEl.querySelector('textarea[name="comment"]').value;
+      const prev = report.reason; delete report.reason; overlay();
+      ovEl.querySelector(`[data-act="reportPick"][data-v="${prev}"]`)?.focus();
+    },
     soon(el, ev) { ev.preventDefault(); ui.drawer = false; ui.modal = null; if (ui.menu) { ui.menu = false; render(); } toast(el.dataset.text); },
     tab(el, ev) { ev.preventDefault(); S.cat.tab = el.dataset.v; save(); go('#/catalog'); },
     comment(el) {
@@ -2199,7 +2536,21 @@
       const focus = clicked && (ui.clamp.tags || clicked.offsetTop === buttons[0].offsetTop) ? clicked : buttons[0];
       focus?.focus({ preventScroll: true });
     },
-    viewedT() { ui.viewedMore = !ui.viewedMore; render(); },
+    viewedScroll(el) {
+      const list = el.closest('section')?.querySelector('.cart-rail');
+      if (!list || list.scrollWidth <= list.clientWidth) return;
+      const direction = +el.dataset.d;
+      const step = viewedStep(list);
+      const remaining = direction > 0 ? list.scrollWidth - list.clientWidth - list.scrollLeft : list.scrollLeft;
+      if (remaining < step / 2) rotateViewed(list, direction);
+      list.scrollBy({ left: direction * step, behavior: 'smooth' });
+    },
+    badgeTip(el) {
+      const wasOpen = el.classList.contains('tip-open');
+      appEl.querySelectorAll('.bdg.tip-open').forEach(button => button.classList.remove('tip-open'));
+      if (!wasOpen) el.classList.add('tip-open');
+      else el.blur();
+    },
     homePop() { S.cat = Object.assign(DEFCAT(), { sort: 'pop' }); save(); go('#/catalog'); },
     resetCat() { S.cat = DEFCAT(); ui.applied = null; ui.fTip = null; save(); if (ui.modal?.filters) overlay(); else render(); },
     dropF(el) {
@@ -2231,7 +2582,12 @@
       if (keepSearch(el, () => { addCart(el.dataset.id, 1); save(); render(); })) return;
       if (window.innerWidth >= 1024) toast('Товар в корзине', '#/cart', 'Перейти');
     },
-    itab(el) { const side = !!el.closest('.pdp-side'); ui.tab = el.dataset.v; render(); const t = document.querySelector('.tabs'); if (t && (side || window.innerWidth < 1024)) t.scrollIntoView({ block: 'start' }); },
+    itab(el) {
+      ui.tab = el.dataset.v; render();
+      const selected = appEl.querySelector('.tabs button.on');
+      selected?.focus({ preventScroll: true });
+      selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
     descT() { ui.descOpen = !ui.descOpen; render(); },
     relT(el) { ui.relOff[el.dataset.k] = !ui.relOff[el.dataset.k]; render(); },
     lineQty(el) { const c = inCart(el.dataset.id); c.qty = Math.max(1, Math.min(byId(c.id).stock, c.qty + (+el.dataset.d))); save(); render(); },
@@ -2268,6 +2624,22 @@
 
   document.addEventListener('click', (ev) => {
     const t = ev.target;
+    if (!t.closest('.buy-tip-wrap')) appEl.querySelectorAll('.bdg.tip-open').forEach(button => button.classList.remove('tip-open'));
+    const currentRange = t.closest('.lk-range');
+    document.querySelectorAll('.lk-range[open]').forEach(range => { if (range !== currentRange) range.open = false; });
+    if (currentRange && t.closest('summary')) { closeDD(); positionLkRange(currentRange); return; }
+    const day = t.closest('[data-lk-day]');
+    if (day) { chooseLkDate(day); return; }
+    const monthNav = t.closest('[data-lk-month]');
+    if (monthNav) {
+      const form = monthNav.form;
+      const month = lkDateObject(form.dataset.month);
+      month.setMonth(month.getMonth() + Number(monthNav.dataset.lkMonth));
+      if (month.getFullYear() < 1000 || month.getFullYear() > 9999) return;
+      form.dataset.month = dateKey(month);
+      drawLkCalendar(form);
+      return;
+    }
     /* Выпадающие списки */
     const tog = t.closest('[data-dd-toggle]');
     if (tog) { const m = tog.parentNode.querySelector('.dd-menu'); const was = m.hidden; closeDD(); m.hidden = !was; tog.setAttribute('aria-expanded', String(was)); if (was) { const s = m.querySelector('[data-dd-search]'); if (s) s.focus(); } return; }
@@ -2311,15 +2683,17 @@
     if (t.name === 'dlNew') { ui.dlNew = t.value; overlay(); return; }
     if (t.dataset.actChg === 'dl') { S.co.dl[t.dataset.s] = t.value; save(); render(); return; }
     if (t.dataset.actChg === 'safe') {
-      S.co.safe[t.dataset.s] = t.checked;
+      if (t.checked) S.co.pay[t.dataset.s] = 'safe';
+      else if (S.co.pay[t.dataset.s] === 'safe') delete S.co.pay[t.dataset.s];
       save(); render();
       document.querySelector(`[data-act-chg="safe"][data-s="${t.dataset.s}"]`)?.focus({ preventScroll: true });
       return;
     }
     if (t.dataset.actChg === 'pay') {
       S.co.pay[t.dataset.s] = t.value;
-      if (t.value === 'cash') S.co.safe[t.dataset.s] = false;
-      save(); render(); return;
+      save(); render();
+      document.querySelector(`[name="${t.name}"][value="${t.value}"]`)?.focus({ preventScroll: true });
+      return;
     }
     if (t.dataset.actChg === 'flt') {
       const g = t.dataset.g; pend(`.cat-side input[data-g="${g}"][value="${t.value.replace(/"/g, '\\"')}"]`); const cur = S.cat.f[g] || []; S.cat.f[g] = t.checked ? cur.concat(t.value) : cur.filter((x) => x !== t.value);
@@ -2350,6 +2724,22 @@
   }
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.form?.dataset.form === 'report' && t.name === 'comment') { ui.modal.report.comment = t.value; return; }
+    if (t.form?.dataset.form === 'openDispute' && t.name === 'reason') { ui.modal.draft = t.value; t.setCustomValidity(''); return; }
+    if (t.form?.dataset.form === 'lkRange') {
+      t.setCustomValidity('');
+      t.form.elements.to.setCustomValidity('');
+      if (t.form.dataset.key === 'date') {
+        const date = parseLkDate(t.value);
+        if (date) {
+          t.form.dataset.month = date;
+          const formatted = displayLkDate(date);
+          if (t.value !== formatted) t.value = formatted;
+        }
+        drawLkCalendar(t.form);
+      }
+      return;
+    }
     if (ui.modal?.filters && t.dataset.cat) {
       t.value = t.value.replace(/\D/g, '');
       S.cat[t.dataset.cat] = t.value;
@@ -2396,7 +2786,7 @@
       if (ui.touched[t.name] || ui.submitted) refreshField(t.name, t);
     }
   });
-  document.addEventListener('input', (ev) => { if (ev.target.name === 'q' && ev.target.closest('.hdr-search')) ev.target.closest('.hdr-search').classList.toggle('dirty', ev.target.value.trim() !== S.cat.q); if (ev.target.id === 'lkQ') { ui.lkQ = ev.target.value; const p = ev.target.selectionStart; render(); const n = document.getElementById('lkQ'); if (n) { n.focus(); n.setSelectionRange(p, p); } } if (ev.target.id === 'bidI') { ui.bidV = ev.target.value.replace(/\D/g, ''); } });
+  document.addEventListener('input', (ev) => { if (ev.target.name === 'q' && ev.target.closest('.hdr-search')) ev.target.closest('.hdr-search').classList.toggle('dirty', ev.target.value.trim() !== S.cat.q); if (ev.target.id === 'lkQ') { ui.lkQ = ev.target.value; setLkFilters('orders', {}); const p = ev.target.selectionStart; render(); const n = document.getElementById('lkQ'); if (n) { n.focus(); n.setSelectionRange(p, p); } } if (ev.target.id === 'bidI') { ui.bidV = ev.target.value.replace(/\D/g, ''); } });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'bidI') { ev.preventDefault(); const b = document.querySelector('[data-act=bidGo]'); if (b) b.click(); } });
   document.addEventListener('focusin', (ev) => {
     const t = ev.target;
@@ -2418,12 +2808,74 @@
   document.addEventListener('submit', (ev) => {
     const f = ev.target;
     if (f.dataset.form === 'discount') { ev.preventDefault(); applyDiscount(); return; }
+    if (f.dataset.form === 'report') {
+      ev.preventDefault();
+      const report = ui.modal?.report;
+      if (REPORT[report?.reason] === undefined) return;
+      (S.reports ??= []).push({ item: route().id, reason: REPORT[report.reason], comment: report.comment.trim() });
+      save(); A.closeModal(); toast('Жалоба отправлена. Модераторы проверят объявление'); return;
+    }
+    if (f.dataset.form === 'openDispute') {
+      ev.preventDefault();
+      const reason = f.elements.reason.value.trim();
+      if (!reason) { f.elements.reason.setCustomValidity('Опишите причину спора'); f.reportValidity(); return; }
+      const o = lkGet(ui.modal?.no);
+      if (o?.st !== 'sent') return;
+      lkPatch(o.no, { st: 'dispute', stop: 5, by: 'buyer', disputeFrom: o.st, disputeReason: reason });
+      ui.modal = { dispute: o.no }; render(); ovEl.querySelector('.modal-hd button')?.focus(); return;
+    }
+    if (f.dataset.form === 'lkRange') {
+      ev.preventDefault();
+      const { section, key } = f.dataset;
+      const values = ['from', 'to'].map(name => key === 'date' ? parseLkDate(f.elements[name].value) : f.elements[name].value);
+      const invalid = values.indexOf(null);
+      if (invalid >= 0) {
+        const field = f.elements[invalid === 0 ? 'from' : 'to'];
+        field.setCustomValidity('Введите дату в формате ДД.ММ.ГГГГ');
+        field.reportValidity();
+        return;
+      }
+      const [from, to] = values;
+      if (from && to && (key === 'date' ? from > to : +from > +to)) {
+        f.elements.to.setCustomValidity(key === 'date' ? 'Выберите дату не раньше начала периода' : 'Укажите сумму не меньше минимальной');
+        f.reportValidity(); return;
+      }
+      setLkFilters(section, { [key]: [from, to] }); render();
+      document.querySelector(`#range-${section}-${key} summary`)?.focus({ preventScroll: true }); return;
+    }
     if (f.dataset.form !== 'search') return;
     ev.preventDefault(); S.cat.q = f.q.value.trim(); S.cat.node = null; S.cat.tag = ''; closeSearch(); save(); go('#/catalog');
   });
+  document.addEventListener('focusin', ({ target }) => {
+    if (!target.matches('.lk-date-fields input')) return;
+    target.form.dataset.dateEdge = target.name;
+    const date = parseLkDate(target.value);
+    if (date) target.form.dataset.month = date;
+    if (target.form.dataset.month) drawLkCalendar(target.form);
+  });
   document.addEventListener('keydown', (ev) => {
+    const day = ev.target.closest('[data-lk-day]');
+    if (day) {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+      if (step) {
+        ev.preventDefault();
+        const date = lkDateObject(day.dataset.lkDay);
+        date.setDate(date.getDate() + step);
+        if (date.getFullYear() < 1000 || date.getFullYear() > 9999) return;
+        drawLkCalendar(day.form, dateKey(date));
+        return;
+      }
+    }
     if (ev.key === 'Escape' && ui.modal?.checkoutError) { A.fixCheckout(); return; }
     if (ev.key === 'Escape' && ui.modal?.filters) { A.closeFilters(); return; }
+    if (ev.key === 'Escape' && (ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute')) { A.closeModal(); return; }
+    if (ev.key === 'Escape') {
+      appEl.querySelectorAll('.bdg.tip-open').forEach(button => { button.classList.remove('tip-open'); button.blur(); });
+      document.querySelectorAll('.lk-range[open]').forEach(range => {
+        if (range.contains(document.activeElement)) range.querySelector('summary').focus({ preventScroll: true });
+        range.open = false;
+      });
+    }
     if (ev.key === 'Escape') { closeDD(); closeSearch(); ui.modal = null; ui.drawer = false; ui.lb = null; if (ui.menu) { ui.menu = false; render(); } else overlay(); }
   });
   document.addEventListener('error', (ev) => {
@@ -2435,9 +2887,15 @@
   }, true);
 
   window.addEventListener('scroll', placeTip, { passive: true });
+  const alignOpenBidHistory = () => { if (appEl.querySelector('.bid-history:popover-open')) positionBidHistory(); };
+  window.addEventListener('scroll', alignOpenBidHistory, { passive: true });
+  window.addEventListener('resize', alignOpenBidHistory);
+  const alignOpenRanges = () => appEl.querySelectorAll('.lk-range[open]').forEach(positionLkRange);
+  window.addEventListener('resize', alignOpenRanges);
+  window.addEventListener('scroll', alignOpenRanges, { passive: true });
   document.addEventListener('scroll', placeTip, { passive: true, capture: true });
   window.addEventListener('hashchange', () => {
-    if (ui.modal?.filters) ui.modal = null;
+    ui.modal = null; ui.lotFeedCount = 0; ui.resetScroll = true;
     ui.applied = null; ui.fTip = null; ui.bidArm = null; ui.bidV = undefined; ui.bidErr = ''; ui.menu = false; ui.drawer = false; ui.toast = null; ui.photo = 0; ui.tab = 'desc'; ui.descOpen = false; ui.qty = 1; ui.lb = null; ui.crumbs = false; ui.revSort = 'new';
     ui.okAnim = null;
     if (route().name === 'checkout') { S.notice = null; ui.coStep = 1; }
@@ -2446,6 +2904,10 @@
   catalogDesktop.addEventListener('change', () => {
     if (ui.modal?.filters) A.closeFilters();
     else if (ui.applied) A.fltApply();
+  });
+  compactOrderFilters.addEventListener('change', () => {
+    const search = document.getElementById('lkQ');
+    if (search) render();
   });
 
   /* Команды панели проверки */

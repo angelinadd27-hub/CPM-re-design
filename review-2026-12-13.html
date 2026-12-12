@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сверка правок · Свободный Рынок Миниатюр</title>
+  <style>
+    @font-face { font-family: "Open Sans"; src: url("prototype/assets/fonts/OpenSans-Regular.woff2") format("woff2"); font-display: swap; }
+    @font-face { font-family: "Open Sans"; src: url("prototype/assets/fonts/OpenSans-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+    :root { color-scheme: light; font-family: "Open Sans", sans-serif; color: #18181b; background: #f3f3f5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(24px, 5vw, 36px); }
+    h2 { font-size: 22px; }
+    h3 { font-weight: 600; font-size: 16px; }
+    p { line-height: 1.55; }
+    a { color: #18181b; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #18181b; outline-offset: 3px; }
+    main { max-width: 1040px; margin: auto; padding: 32px 16px 56px; }
+    header > p { margin-top: 8px; color: #5c5c63; }
+    nav, .links, .preview-controls, .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    nav { margin-block: 20px 28px; }
+    section + section { margin-top: 28px; }
+    section > h2 { margin-bottom: 12px; }
+    article { display: grid; gap: 8px; padding: 16px; background: #fff; border: 1px solid #e2e2e5; border-radius: 12px; }
+    article + article { margin-top: 8px; }
+    article p { color: #45454c; font-size: 14px; }
+    .links a, nav a, button { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px; background: #eaeaed; text-decoration: none; font: 600 14px "Open Sans", sans-serif; color: #18181b; cursor: pointer; }
+    .links a:hover, nav a:hover, button:hover { background: #dedee2; }
+    .links a:first-child, button[aria-pressed="true"] { background: #18181b; color: #fff; }
+    .preview { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+    .preview-header { padding: 12px 16px; background: #fff; border-bottom: 1px solid #e2e2e5; }
+    .preview-header h1 { font-size: 20px; margin-block: 8px 4px; }
+    .preview-header p { color: #5c5c63; margin-bottom: 8px; font-size: 14px; }
+    .preview-controls { justify-content: space-between; }
+    .stage { display: flex; justify-content: center; min-height: 0; }
+    iframe { display: block; width: min(100%, var(--preview-width, 100%)); height: 100%; border: 0; background: #fff; box-shadow: 0 0 0 1px #e2e2e5; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main id="index">
+    <header>
+      <h1>Сверка правок</h1>
+      <p>Свободный Рынок Миниатюр · текущий пакет правок · прототип v120</p>
+      <p>Ссылки на прототип открывают нужный экран с выбранной ролью и демоданными. Под каждым пунктом есть короткий шаг для сверки.</p>
+    </header>
+    <nav id="navigation" aria-label="Разделы"></nav>
+    <div id="sections"></div>
+  </main>
+
+  <div id="preview" class="preview" hidden>
+    <header class="preview-header">
+      <div class="preview-controls">
+        <a id="back" href="review-2026-12-13.html">К списку правок</a>
+        <div class="preview-actions" aria-label="Ширина прототипа">
+          <button type="button" data-width="360" aria-pressed="false">360</button>
+          <button type="button" data-width="768" aria-pressed="false">768</button>
+          <button type="button" data-width="1440" aria-pressed="false">1440</button>
+          <button type="button" data-width="auto" aria-pressed="true">По ширине окна</button>
+        </div>
+      </div>
+      <h1 id="case-title"></h1>
+      <p id="case-hint"></p>
+    </header>
+    <div class="stage"><iframe id="app" title="Состояние прототипа"></iframe></div>
+  </div>
+
+  <script>
+
+    const cases = [
+      { id: "catalog-cards", title: "Главная и каталог", items: [
+        { id: "home", title: "Карточки главной и таймер аукциона", route: "/", width: "768",
+          hint: "Сверьте пропорции фото, число точек и нижнюю линию кнопок. На планшете четыре новых объявления помещаются в ряд. На лоте Leman Russ до конца меньше двух часов." },
+        { id: "catalog", title: "Карточки в каталоге", route: "/catalog", width: "360",
+          hint: "Сверьте короткое и длинное название. В компактной карточке видны продавец и рейтинг, фото заполняет ширину карточки." }
+      ] },
+      { id: "product", title: "Карточка товара", items: [
+        { id: "report", title: "Жалоба на объявление", route: "/item/darkshroud", role: "buyer",
+          hint: "Внизу карточки нажмите «Пожаловаться на объявление» и выберите причину. Появятся поле комментария и отправка. Проверьте крестик, «Изменить» и расстояние между элементами." },
+        { id: "tabs", title: "Мобильные вкладки", route: "/item/darkshroud", width: "360",
+          hint: "Переключитесь на «Обсуждение» или «Отзывы о товаре». Активная вкладка прокручивается по горизонтали и видна целиком." },
+        { id: "reviews", title: "Отзывы о продавце, если у товара пока нет отзывов", route: "/item/trukk",
+          hint: "Откройте «Отзывы о товаре». Серая кнопка «Отзывы о продавце» ведёт на страницу отзывов продавца." },
+        { id: "tips", title: "Подсказки о доставке и безопасной сделке", route: "/item/darkshroud",
+          hint: "Наведите на обе плашки рядом с ценой или нажмите на них на телефоне. Для бесплатной доставки нужно заказать на 5 000 ₽ или больше у этого продавца." }
+      ] },
+      { id: "checkout", title: "Корзина и оформление", items: [
+        { id: "cart", title: "Гостевая корзина и две ленты товаров", route: "/cart", preset: "two",
+          hint: "Включите «Безопасную сделку» у подходящего продавца до начала оформления. Полистайте «Вы смотрели» и «Может понравиться» стрелками или свайпом. Каждая лента прокручивается независимо." },
+        { id: "delivery", title: "Фото и варианты получения на оформлении", route: "/checkout", preset: "multi",
+          hint: "На телефоне нажмите «Далее» один раз. Фото 104 × 104 px, варианты доставки и адрес видны целиком. Сверьте состояние для одного и двух продавцов." },
+        { id: "single-pay", title: "Оформление у одного продавца", route: "/checkout", preset: "one",
+          hint: "На десктопе проверьте шаги получения и оплаты. В получении видны фото и реквизиты доставки. В оплате остаются имя продавца и выбор способа." },
+        { id: "safe-payment", title: "Безопасная сделка как способ оплаты", route: "/checkout", preset: "multi",
+          hint: "На телефоне нажмите «Далее» дважды. На этапе «Оплата» попробуйте переключить «Перевод на карту» и «Безопасную сделку». Они выбираются одной группой радиокнопок." }
+      ] },
+      { id: "orders", title: "Покупки и детали заказа", items: [
+        { id: "order-list", title: "Карточки покупок, коллажи, даты и действия", route: "/lk/orders", role: "buyer",
+          hint: "На десктопе статус и пояснение стоят в общей колонке. На планшете слева фото 123 × 123 px, справа сверху цена, под товаром статус, внизу действия. На телефоне цена вверху, а статус под фото. У заказа №464813 четыре фото, у №464814 — три фото и «+3»." },
+        { id: "order-filters", title: "Фильтры и сортировка покупок", route: "/lk/orders", role: "buyer",
+          hint: "На телефоне видны поиск и «Фильтры». По нажатию открываются три ряда по два поля. На широком экране сверху поиск, статус и «Сначала новые». Нажмите «Ещё фильтры», чтобы открыть второй ряд. Поочерёдно откройте «Дату заказа» и «Цену»: поля стоят рядом, а «Применить» выделено красным." },
+        { id: "track", title: "Трек-номер, копирование и контакты продавца", route: "/lk/order/464798", role: "buyer",
+          hint: "В «Доставке и оплате» сверьте ссылку на трек и иконку копирования. В карточке продавца проверьте отступы и заголовок «Написать продавцу» над иконками ВКонтакте, Telegram и WhatsApp." },
+        { id: "sbp", title: "Телефон для СБП", route: "/lk/order/464811", role: "buyer",
+          hint: "Нажмите «Оплатить» и проверьте телефон для СБП и иконку копирования рядом с ним." }
+      ] },
+      { id: "disputes", title: "Спор по заказу", items: [
+        { id: "dispute-open", title: "Подготовка, открытие и закрытие спора", route: "/lk/order/464798", role: "buyer",
+          hint: "Нажмите «Открыть спор». Сверьте номер с иконкой копирования, поле причины, контакты продавца и «Отменить» под основной кнопкой. После открытия проверьте причину, иконки ВКонтакте, Telegram и почты поддержки, затем «Закрыть спор»." },
+        { id: "dispute-seller", title: "Спор открыл продавец", route: "/lk/order/464779", role: "buyer",
+          hint: "Нажмите «Подробнее о споре». В первом блоке — просьба связаться с пользователем и уточнить причину спора. Окно закрывается крестиком." },
+        { id: "dispute-auto", title: "Истёк срок отправки", route: "/lk/order/464778", role: "buyer",
+          hint: "Нажмите «Подробнее о споре». Проверьте пояснение, иконки поддержки и действие «Заказ получен»." }
+      ] },
+      { id: "auctions", title: "Торги и карточка аукциона", items: [
+        { id: "auction-list", title: "Крупные карточки лотов в ЛК", route: "/lk/auctions", role: "buyer",
+          hint: "Сверьте одинаковую высоту карточек и положение кнопок, крупные фото, дату окончания и таймер на белой плашке в верхнем левом углу. На первой странице 12 лотов, остальные открываются через пагинацию." },
+        { id: "auction-filters", title: "Дата окончания и цена в торгах", route: "/lk/auctions", role: "buyer",
+          hint: "Откройте «Дата окончания», выберите диапазон и проверьте календарь. Затем откройте «Цена». Поля в обоих фильтрах стоят рядом." },
+        { id: "lot", title: "Активный лот и бесконечная лента других аукционов", route: "/lot/a-leman", role: "buyer",
+          hint: "Пока торги идут, плашка о недостигнутом резерве скрыта. Сверьте строку «Минимум … · шаг …», текст о 48 часах после победы, выравнивание кнопок и автоматическую подгрузку в «Других аукционах»." },
+        { id: "reserve", title: "Аукцион завершился, резерв не достигнут", route: "/lot/a-leman?ended=1&example=reserve", role: "buyer",
+          hint: "Сравните с активным лотом. После завершения видно пояснение о результате торгов." },
+        { id: "history", title: "Кнопка количества ставок и поповер истории", route: "/lot/a-leman", role: "buyer",
+          hint: "Нажмите «10 ставок». Поповер появляется у кнопки. Сверьте крестик, строки с аватарами, именами, временем и суммами, прокрутку и переход по имени участника." },
+        { id: "history-empty", title: "Пустая история ставок", route: "/lot/a-deathwatch", role: "buyer",
+          hint: "Нажмите «0 ставок». В поповере написано «Ставок пока нет», в карточке лота показана стартовая цена." }
+      ] }
+    ];
+
+    const query = new URLSearchParams(location.search);
+    const selected = cases.flatMap(group => group.items.map(item => ({ ...item, group: group.id })))
+      .find(item => item.id === query.get("case"));
+
+    function make(tag, label, parent) {
+      const node = document.createElement(tag);
+      if (label) node.textContent = label;
+      parent.append(node);
+      return node;
+    }
+
+    function link(parent, text, href, newTab = false) {
+      const a = make("a", text, parent);
+      a.href = href;
+      if (newTab) {
+        a.target = "_blank";
+        a.rel = "noopener";
+      }
+    }
+
+    if (selected) {
+      document.getElementById("index").hidden = true;
+      document.getElementById("preview").hidden = false;
+      document.getElementById("case-title").textContent = selected.title;
+      document.getElementById("case-hint").textContent = selected.hint;
+      document.getElementById("back").href = "review-2026-12-13.html#" + selected.id;
+      document.title = selected.title + " · Прототип";
+
+      const frame = document.getElementById("app");
+      const widths = [...document.querySelectorAll("[data-width]")];
+      function setWidth(width) {
+        frame.style.setProperty("--preview-width", width === "auto" ? "100%" : width + "px");
+        widths.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.width === width)));
+      }
+      widths.forEach(button => button.addEventListener("click", () => setWidth(button.dataset.width)));
+      setWidth(selected.width || "auto");
+
+      function initPreview(event) {
+        if (event.source !== frame.contentWindow || event.data?.type !== "mfm-state") return;
+        window.removeEventListener("message", initPreview);
+        const send = message => frame.contentWindow.postMessage(message, "*");
+        if (selected.role) send({ type: "mfm-flag", key: "role", value: selected.role });
+        if (selected.preset) send({ type: "mfm-preset", name: selected.preset });
+        send({ type: "mfm-go", hash: "#" + selected.route });
+      }
+      window.addEventListener("message", initPreview);
+      frame.src = "./app.html?v=120#/";
+    } else {
+      const nav = document.getElementById("navigation");
+      const content = document.getElementById("sections");
+
+      cases.forEach(group => {
+        link(nav, group.title, "#" + group.id);
+        const section = make("section", "", content);
+        section.id = group.id;
+        make("h2", group.title, section);
+        group.items.forEach(item => {
+          const article = make("article", "", section);
+          article.id = item.id;
+          make("h3", item.title, article);
+          make("p", item.hint, article);
+          const links = make("div", "", article);
+          links.className = "links";
+          link(links, "Прототип", "?case=" + item.id, true);
+
+        });
+      });
+
+      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+  </script>
+</body>
+</html>

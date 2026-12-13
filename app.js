@@ -1670,7 +1670,7 @@
     { no: 464798, st: 'sent', dl: 'post', pay: 'card', left: 120, deadlineLabel: '11 ноября, 21:42', lines: [{ id: 'trukk', qty: 1 }], track: '80080012345678', receipt: 'чек-464798.png' },
     { no: 464790, st: 'got', dl: 'yd', pay: 'card', lines: [{ id: 'prisoners', qty: 2 }], track: 'YD102938475', receipt: 'чек-464790.pdf' },
     { no: 464788, st: 'got', dl: 'yd', pay: 'card', lines: [{ id: 'prisoners', qty: 2 }], review: { stars: 5, text: 'Всё пришло вовремя, упаковано хорошо' } },
-    { no: 464781, st: 'dispute', dl: 'post', pay: 'card', stop: 5, lines: [{ id: 'arkham', qty: 1 }], track: '80080098765432', receipt: 'чек-464781.pdf', by: 'buyer' },
+    { no: 464781, st: 'dispute', dl: 'post', pay: 'card', stop: 5, lines: [{ id: 'arkham', qty: 1 }], track: '80080098765432', receipt: 'чек-464781.pdf', by: 'buyer', disputeReason: 'Пришёл другой товар' },
     { no: 464774, st: 'cancel', dl: 'post', pay: 'card', stop: 3, wasProcess: true, why: 'Продавец не отправил заказ в срок', lines: [{ id: 'yucatan', qty: 1 }] },
     { no: 464760, st: 'cancel', dl: 'pickup', pay: 'cash', stop: 1, why: 'Продавец не ответил за 48 часов', lines: [{ id: 'lutazy', qty: 1 }] },
     { no: 464813, st: 'sent', dl: 'post', pay: 'card', left: 120, track: '80080012345678', createdAt: new Date(2026, 10, 7, 12).getTime(), lines: ['strudd', 'assassins', 'prisoners', 'strudd-alt'].map(id => ({ id, qty: 1 })) },

@@ -1588,8 +1588,8 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .contact-channels .social-icon:hover { background: var(--surface-subtle); }
 .contact-mail-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-md); background: var(--surface-subtle); }
 .seller-channels img { width: 26px; height: 26px; object-fit: contain; }
-.dispute-step, .dispute-reason { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-md); }
-.dispute-reason { overflow-wrap: anywhere; }
+.dispute-step { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-md); }
+.dispute-reason { display: grid; gap: 4px; padding: 10px; background: var(--surface-subtle); border: 1px solid var(--border-subtle); border-radius: var(--r-md); overflow-wrap: anywhere; }
 .dispute-reason p + p { white-space: pre-wrap; }
 
 .bid-history-trigger { gap: 6px; white-space: nowrap; }

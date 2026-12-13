@@ -59,17 +59,17 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 }
 </style>
 </head>
-<body>
+<body class="no-side">
 <div class="bar">
   <span class="ttl">СРМ · Покупка и аукцион</span>
   <div class="route-nav"><nav class="steps" id="steps" aria-label="Разделы прототипа"></nav><nav class="steps" id="orderSteps" aria-label="Этапы заказа" hidden></nav></div>
   <div class="seg" id="widths" aria-label="Ширина экрана"></div>
   <button class="lnk" id="sideBtn">Панель</button>
-  <a class="lnk" href="app.html?v=127" target="_blank">Без панели</a>
+  <a class="lnk" href="app.html?v=128" target="_blank">Без панели</a>
 </div>
 <div class="main">
   <div class="stage" id="stage">
-    <div class="frame-box" id="box"><iframe id="f" src="app.html?v=127#/" title="Прототип"></iframe></div>
+    <div class="frame-box" id="box"><iframe id="f" src="app.html?v=128#/" title="Прототип"></iframe></div>
     <span class="scale" id="scale" hidden></span>
   </div>
   <aside class="side" id="side"></aside>
@@ -222,6 +222,39 @@ const f = $('#f'), box = $('#box'), stage = $('#stage'), scaleEl = $('#scale');
 let st = { route: 'home', flags: {} };
 let width = 1440;
 try { const w = localStorage.getItem('mfm-width'); if (w !== null) width = +w; } catch (e) { /* без хранилища */ }
+// Прямые ссылки открывают сохранённые сценарии в основном прототипе.
+const initialScreens = {
+  "home": { hash: "#/", width: 768 },
+  "catalog": { hash: "#/catalog", width: 360 },
+  "report": { hash: "#/item/darkshroud", role: "buyer" },
+  "tabs": { hash: "#/item/darkshroud", width: 360 },
+  "stock-one": { hash: "#/item/lutazy" },
+  "reviews": { hash: "#/item/trukk" },
+  "tips": { hash: "#/item/darkshroud" },
+  "cart": { hash: "#/cart", preset: "two" },
+  "delivery": { hash: "#/checkout", preset: "multi" },
+  "checkout-errors": { hash: "#/checkout", role: "buyer", preset: "two" },
+  "single-pay": { hash: "#/checkout", preset: "multi" },
+  "safe-payment": { hash: "#/checkout", preset: "multi" },
+  "order-list": { hash: "#/lk/orders", role: "buyer" },
+  "order-filters": { hash: "#/lk/orders", role: "buyer" },
+  "received": { hash: "#/lk/orders", role: "buyer" },
+  "track": { hash: "#/lk/order/464798", role: "buyer" },
+  "sbp": { hash: "#/lk/order/464811", role: "buyer" },
+  "dispute-open": { hash: "#/lk/order/464798", role: "buyer" },
+  "dispute-seller": { hash: "#/lk/order/464779", role: "buyer" },
+  "dispute-auto": { hash: "#/lk/order/464778", role: "buyer" },
+  "auction-list": { hash: "#/lk/auctions", role: "buyer" },
+  "auction-filters": { hash: "#/lk/auctions", role: "buyer" },
+  "lot": { hash: "#/lot/a-leman", role: "buyer" },
+  "reserve": { hash: "#/lot/a-leman?ended=1&example=reserve", role: "buyer" },
+  "blitz": { hash: "#/lot/a-guilliman", role: "buyer" },
+  "history": { hash: "#/lot/a-leman", role: "buyer" },
+  "history-empty": { hash: "#/lot/a-deathwatch", role: "buyer" },
+};
+const caseId = new URLSearchParams(location.search).get('case');
+let initialScreen = Object.hasOwn(initialScreens, caseId) ? initialScreens[caseId] : null;
+if (initialScreen) width = initialScreen.width ?? 0;
 const send = (m) => f.contentWindow.postMessage(m, '*');
 const nb = (s) => s.replace(/(^|[\s(«—])(а|в|во|и|к|о|об|от|до|по|за|из|на|не|но|с|со|у|для|без|или|что)\s/gi, '$1$2 ');
 
@@ -268,7 +301,14 @@ function drawSide() {
     <h2>Прототип</h2><div class="ctl"><button class="act" data-reset>Начать сценарий заново</button></div>`;
 }
 window.addEventListener('message', (e) => {
-  if (!e.data || e.data.type !== 'mfm-state') return;
+  if (e.source !== f.contentWindow || e.data?.type !== 'mfm-state') return;
+  if (initialScreen) {
+    const screen = initialScreen;
+    initialScreen = null;
+    if (screen.role) send({ type: 'mfm-flag', key: 'role', value: screen.role });
+    if (screen.preset) send({ type: 'mfm-preset', name: screen.preset });
+    send({ type: 'mfm-go', hash: screen.hash });
+  }
   const changed = e.data.route !== st.route || JSON.stringify(e.data.flags) !== JSON.stringify(st.flags) || e.data.lotSt !== st.lotSt;
   st = e.data; drawTop(); if (changed) drawSide();
 });

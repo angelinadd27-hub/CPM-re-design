@@ -137,14 +137,14 @@
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* пропускаем */ } };
 
   const ui = { menu: false, l1: 0, l2: null, mmMore: {}, drawer: false, dr: [], modal: null, photo: 0, tab: 'desc', descOpen: false, lb: null, toast: null, opened: {}, cityOpen: false, touched: {}, submitted: false, loading: false, qty: 1, tagsOpen: false, relOff: {}, homeTab: 'Все', footOpen: {}, clamp: {}, crumbs: false, revSort: 'new', coStep: 1, codeDraft: '', codeError: '', chooseSeller: false, codeStatus: '' };
-  const catalogDesktop = window.matchMedia('(min-width: 1024px)');
+  const desktopLayout = window.matchMedia('(min-width: 1024px)');
   const compactOrderFilters = window.matchMedia('(max-width: 639px)');
   const orderSearchPlaceholder = () => compactOrderFilters.matches ? 'Поиск' : 'Номер, товар или продавец';
   const mobileFilterSections = {};
   let toastT = null;
 
   /* ---------- Безопасная сделка: комиссия примерная ---------- */
-  PAYWAY.safe = { title: 'Безопасная сделка', note: 'Деньги у нас, пока вы не получите заказ. Комиссия 5%', icon: 'shield' };
+  PAYWAY.safe = { title: 'Безопасная сделка', note: 'Деньги у нас, пока вы\nне получите заказ. Комиссия 5%', icon: 'shield' };
   const SAFE_FEE = 0.05;
   const sellerSafe = (s) => !!(s.safe || s.pro);
   const safeFee = (sum) => Math.ceil(sum * SAFE_FEE);
@@ -623,7 +623,7 @@
   }
   const fOn = (k) => { const c = S.cat; if (k === 'cat') return !!c.node; if (k === 'price') return !!(c.min || c.max); if (k === 'geo') return c.city !== 'Все' || c.country !== 'Все'; return !!(c.f[k] && c.f[k].length); };
   /* На десктопе подсказка применяет изменённые фильтры к выдаче */
-  function pend(sel) { if (!catalogDesktop.matches) return; if (!ui.applied) ui.applied = JSON.parse(JSON.stringify(S.cat)); ui.fTip = sel; }
+  function pend(sel) { if (!desktopLayout.matches) return; if (!ui.applied) ui.applied = JSON.parse(JSON.stringify(S.cat)); ui.fTip = sel; }
   function placeTip() {
     const t = document.getElementById('fltTip'); if (!t) return;
     const a = ui.fTip && document.querySelector(ui.fTip); if (!a) { t.hidden = true; return; }
@@ -1054,15 +1054,17 @@
             const gOn = order?.g;
             const need = gOn ? minProblem(gOn) : 0;
             const free = g.seller.freeFrom;
+            const safe = order ? safeSwitch(gOn, order.availableFee) : '';
             return `<section class="sg">
               <header class="sg-hd"><span class="sb">${esc(g.seller.name)}</span>${g.seller.pro ? '<span class="tag pro">PRO</span>' : ''}<span class="row t12 c2" style="gap:4px">${g.seller.reviews ? `${STAR}${g.seller.rating.toFixed(2)}` : 'Новый продавец'}</span><span class="t12 c3">${esc(g.seller.city)}</span></header>
               ${g.lines.map(cartLine).join('')}
-              ${order ? safeSwitch(gOn, order.availableFee) : ''}
+              ${desktopLayout.matches ? safe : ''}
               ${need || free ? `<div class="sg-ft">
                 ${need ? `<div class="note warn" role="status">${ic('alert')}<div class="body">Минимальная сумма заказа у продавца ${fmt(g.seller.minSum)}. Доберите товаров на ${fmt(need)}</div></div>` : ''}
                 ${free && !need ? `<div class="note ok">${ic('truck')}<div class="body">${gOn && gOn.sum >= free ? 'Бесплатная доставка!' : `Добавьте товаров на ${fmt(free - (gOn ? gOn.sum : 0))}, чтобы получить бесплатную доставку`}</div></div>` : ''}
               </div>` : ''}
               ${relatedBlock(g)}
+              ${desktopLayout.matches ? '' : safe}
             </section>`;
           }).join('')}
         </div>
@@ -1725,7 +1727,7 @@
       { done: 'Продавец подтвердил заказ', now: 'Продавец подтверждает заказ', d: 'Проверяет наличие и стоимость доставки' },
       { done: cash ? 'Оплата при встрече' : safe ? 'Заказ оплачен онлайн' : 'Заказ оплачен', now: cash ? 'Договоритесь об оплате при встрече' : safe ? 'Оплатите заказ онлайн' : o.st === 'paid' ? 'Продавец проверяет оплату' : 'Оплатите заказ и приложите чек', d: safe ? 'Деньги останутся у нас, пока вы не получите заказ' : '' },
       { done: pickup ? 'Заказ передан' : 'Заказ отправлен', now: pickup ? 'Продавец готовит заказ к встрече' : 'Продавец отправляет заказ', d: '' },
-      { done: 'Заказ получен', now: 'Получите заказ и подтвердите', d: safe ? 'После подтверждения продавец получит деньги' : '' },
+      { done: 'Заказ получен', now: 'Подтвердите получение заказа', d: safe ? 'После подтверждения продавец получит деньги' : '' },
     ];
     const cur = { approve: 1, pay: 2, paid: safe ? 3 : 2, process: 3, sent: 4, got: 5 }[o.st];
     const stop = o.stop;
@@ -1804,7 +1806,7 @@
         </div>
         <aside class="stack-12 ordp-side">
           <section class="card lk-order-total"><div class="sum-row"><span class="c2">Товары</span><span class="v">${fmt(lkSum(o))}</span></div><div class="sum-row"><span class="c2">Доставка</span><span class="v">${delivery ? fmt(delivery) : 'бесплатно'}</span></div>${appliedOrderDiscounts(o)}${lkFee(o) ? `<div class="sum-row"><span class="c2">Безопасная сделка ×${o.lines.reduce((a, l) => a + l.qty, 0)}</span><span class="v">${fmt(lkFee(o))}</span></div>` : ''}<div class="sum-total"><span>Итого</span><span class="v">${fmt(lkTotal(o))}</span></div>${o.st === 'sent' && trackingUrl(o) ? `<div class="order-receive-actions">${trackOrderLink(o)}${main}</div>` : main}</section>
-          <section class="card lk-order-seller"><div class="lk-order-seller-info"><h2 class="h3">Продавец</h2><a class="link" href="#/reviews/${lkSeller(o)}">${esc(s.name)}</a><p class="c2">г. ${esc(s.city)}</p></div><div class="seller-contact"><h3 class="h3">Написать продавцу</h3>${sellerContacts(o)}</div></section>
+          <section class="card lk-order-seller"><div class="lk-order-seller-info"><h2 class="h3">Продавец</h2><div class="lk-order-seller-name"><a class="link" href="#/reviews/${lkSeller(o)}">${esc(s.name)}</a><span class="lk-order-seller-rating">${s.reviews ? '<span class="vh">Рейтинг продавца </span>' : ''}${rating(s)}</span></div><p class="c2">г. ${esc(s.city)}</p></div><div class="seller-contact"><h3 class="h3">Написать продавцу</h3>${sellerContacts(o)}</div></section>
           ${manage ? `<section class="card lk-order-actions" aria-label="Действия с заказом">${manage}</section>` : ''}
         </aside>
       </div>`);
@@ -2023,7 +2025,7 @@
     return `<div class="buy-top"><a class="c3 t12" href="#/catalog" data-act="nodeq" data-v="${esc(a.cat)}">${esc(a.cat)}</a><h1 class="pdp-title">${esc(a.title)}</h1></div>
       ${head}${price}${note}${form}
       <ul class="facts">
-        <li>${ic('truck')}<span><b>Доставка.</b> ${esc(dl)}. Стоимость подтвердит продавец</span></li>
+        <li>${ic('truck')}<span><b>Доставка.</b> ${esc(dl)}</span></li>
         ${own || l.over ? '' : `<li>${ic('info')}<span>После победы у вас будет 48 часов на оформление заказа. Ставку отменить нельзя</span></li>`}
       </ul>`;
   }
@@ -2381,7 +2383,7 @@
       const a = activeFilters()[+el.dataset.i];
       if (!a || a.k === 'q') return;
       const k = a.k === 'f' ? a.g : a.k === 'node' ? 'cat' : ['city', 'country'].includes(a.k) ? 'geo' : a.k;
-      if (catalogDesktop.matches) appEl.querySelector(`[data-filter-group="${k}"]`)?.scrollIntoView({ block: 'nearest' });
+      if (desktopLayout.matches) appEl.querySelector(`[data-filter-group="${k}"]`)?.scrollIntoView({ block: 'nearest' });
       else openFilters(k);
     },
     toLk() { go(S.orders && S.orders.length === 1 ? `#/lk/order/${S.orders[0].no}` : '#/lk/orders'); },
@@ -2945,9 +2947,10 @@
     if (route().name === 'checkout') { S.notice = null; ui.coStep = 1; }
     window.scrollTo(0, 0); render();
   });
-  catalogDesktop.addEventListener('change', () => {
+  desktopLayout.addEventListener('change', () => {
     if (ui.modal?.filters) A.closeFilters();
     else if (ui.applied) A.fltApply();
+    else if (route().name === 'cart') render();
   });
   compactOrderFilters.addEventListener('change', () => {
     const search = document.getElementById('lkQ');

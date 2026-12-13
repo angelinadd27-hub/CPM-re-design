@@ -947,7 +947,7 @@
 .rate-in button svg { width: 28px; height: 28px; }
 .rate-in button:not(.on) svg, .rate-in button:not(.on) svg * { fill: currentColor; }
 /* Лот */
-.bid-end { display: flex; justify-content: space-between; gap: 12px; padding: 12px; border-radius: var(--r-md); background: var(--surface-muted); }
+.bid-end { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px; border-radius: var(--r-md); background: var(--surface-muted); }
 .bid-now { display: flex; justify-content: space-between; gap: 12px; align-items: flex-end; }
 .bid-meta { display: grid; gap: 4px; justify-items: end; }
 .tag.ok { background: var(--surface-success); color: #2f6b1f; }
@@ -1325,7 +1325,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 }
 .lk .empty .h3 { font-size: 16px; }
 .lk .empty .c2 { font-size: 14px; line-height: 20px; }
-.lk .empty [data-act="lkReset"] { margin-top: 16px; }
+.lk .lk-no-matches .btn { margin-top: 16px; }
 .lk-modal .rc .hint { margin: 0; }
 .lk-modal .note { border: 0; }
 .lk-modal .note > .i { margin-top: 0; }
@@ -1382,6 +1382,10 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 
 .lk-flt .lk-range { position: relative; min-width: 0; }
 .lk-range summary { list-style: none; cursor: pointer; }
+.lk-range summary[data-applied] { height: auto; min-height: var(--h-md); padding-block: 4px; white-space: normal; }
+.lk-range summary[data-applied] .dd-v { min-width: 0; overflow: visible; text-align: left; overflow-wrap: anywhere; }
+.lk-range summary[data-applied] .i { flex: none; }
+.lk-range-label { display: block; color: var(--text-2); font-size: 12px; line-height: 16px; }
 .lk-range summary::-webkit-details-marker { display: none; }
 .lk-range[open] summary .i { transform: rotate(180deg); }
 .lk-range-box {
@@ -1423,6 +1427,10 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .lk-calendar-day[aria-pressed="true"] span { background: var(--brand); color: #fff; font-weight: 600; box-shadow: none; }
 .lk-calendar-day:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 .lk-flt-bids { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 592px; }
+@media (max-width: 479px) {
+  .lk-flt-bids { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lk-flt-bids > .dd { grid-column: 1 / -1; }
+}
 .lk-flt-orders { grid-template-columns: minmax(0, 1fr); }
 .order-filters-main, .order-filters-extra { display: grid; gap: 8px; }
 .order-filters-main { grid-template-columns: minmax(0, 1.5fr) minmax(112px, 1fr) minmax(156px, 1fr) max-content; }
@@ -1436,7 +1444,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
   .order-filters-main { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
   .order-filters-extra { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .order-filters-toggle { padding-inline: 8px; }
-  .order-filters-extra .lk-range-applied { display: none; }
+
 }
 .lk-orders-bar .tabs-seg { min-width: 0; }
 

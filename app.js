@@ -802,10 +802,10 @@
       </div>
     </section>`;
   }
-  const stockTxt = (it) => `В наличии: ${it.stock} шт.`;
+  const stockTxt = it => S.flags.soldOut || it.stock === 0 ? 'Нет в наличии' : it.stock > 1 ? `В наличии: ${it.stock} шт.` : '';
   const favBtn = (it, fav) => `<button class="icon-btn line lg ${fav ? 'fav-on' : ''}" data-act="fav" data-id="${it.id}" aria-label="В избранное" aria-pressed="${fav}">${ic('heart', 22)}</button>`;
   function buyBlock(it) {
-    const s = SELLERS[it.seller]; const out = S.flags.soldOut; const c = inCart(it.id); const fav = S.favs.includes(it.id);
+    const s = SELLERS[it.seller]; const out = S.flags.soldOut || it.stock === 0; const c = inCart(it.id); const fav = S.favs.includes(it.id);
     const dl = s.deliveries.map((d) => DELIVERY[d].title).join(', ');
     const pay = s.pay.filter((p) => p !== 'cash' || s.deliveries.includes('pickup')).map((p) => PAYWAY[p].title).join(', ');
     return `<div class="buy-top">
@@ -815,7 +815,7 @@
       ${isOwn(it) ? `<div class="note info">${ic('info')}<div class="body">Это ваше объявление: покупатели видят здесь кнопку покупки</div></div>` : ''}
       <div class="buy-price">
         <div class="price-big">${fmt(it.price)}</div>
-        ${out ? `<span class="stock no">${ic('x', 16)}Нет в наличии</span>` : `<span class="stock">${ic('check', 16)}${stockTxt(it)}</span>`}
+        ${stockTxt(it) ? `<span class="stock${out ? ' no' : ''}">${ic(out ? 'x' : 'check', 16)}${stockTxt(it)}</span>` : ''}
         ${!out && badgeList(it).length ? `<div class="buy-badges">${badgeList(it).map(b => `<span class="buy-tip-wrap">${bdgTag(b)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="hide-m-cta">
@@ -1207,14 +1207,14 @@
         ${!city ? '<p class="c3">Укажите город выше, и мы покажем доступные способы получения</p>' : `
         <div>
           <p class="lbl-b">Как получить</p>
-          <div class="opt-list two-col" role="radiogroup" aria-label="Способ получения">
+          <div class="opt-list two-col" role="radiogroup" aria-label="Способ получения"${dlErr ? ` aria-invalid="true" aria-describedby="dl-error-${g.sid}"` : ''}>
             ${opts.map((d) => { const D = DELIVERY[d]; const on = dl === d; const free = D.price === 0 || (s.freeFrom && g.sum >= s.freeFrom);
               return `<label class="opt ${on ? 'on' : ''}"><input type="radio" name="dl-${g.sid}" data-act-chg="dl" data-s="${g.sid}" value="${d}" ${on ? 'checked' : ''}><span class="dot"></span><span class="main"><span class="sb" style="display:block">${D.title}</span><span class="pr">${free ? 'бесплатно' : fmt(on ? dlPrice(g) : D.price)}</span><span class="t12 c3" style="display:block">${d === 'pickup' ? `${esc(s.city)}. ${D.note}` : D.note}</span>
-                ${on && D.needs === 'pvz' ? `<span class="opt-sub" style="display:block">${pvz ? `<span class="t12" style="display:block">${pvz.name}</span>` : ''}<button type="button" class="linkbtn t12" data-act="pvz" data-s="${g.sid}">${pvz ? 'Изменить пункт' : 'Выбрать пункт выдачи'}</button></span>` : ''}</span></label>`; }).join('')}
+                ${on && D.needs === 'pvz' ? `<span class="opt-sub" style="display:block">${pvz ? `<span class="t12" style="display:block">${pvz.name}</span>` : ''}<button type="button" class="linkbtn t12" data-act="pvz" data-s="${g.sid}"${pvzErr ? ` aria-describedby="pvz-error-${g.sid}"` : ''}>${pvz ? 'Изменить пункт' : 'Выбрать пункт выдачи'}</button></span>` : ''}</span></label>`; }).join('')}
           </div>
           ${pickupHidden ? `<p class="t12 c3" style="margin-top:8px">Самовывоз доступен только в городе продавца: ${esc(s.city)}</p>` : ''}
-          ${dlErr ? `<p class="err-t">${ic('alert', 14)}<span>Выберите способ получения</span></p>` : ''}
-          ${pvzErr ? `<p class="err-t">${ic('alert', 14)}<span>Выберите пункт выдачи</span></p>` : ''}
+          ${dlErr ? `<p class="err-t" id="dl-error-${g.sid}">${ic('alert', 14)}<span>Выберите способ получения</span></p>` : ''}
+          ${pvzErr ? `<p class="err-t" id="pvz-error-${g.sid}">${ic('alert', 14)}<span>Выберите пункт выдачи</span></p>` : ''}
         </div>
         ${addressSlot(g)}
         `}
@@ -1365,9 +1365,9 @@
           <section class="co-sec st st-2" aria-labelledby="s2">${checkoutHeading(2, 'Доставка')}
             <div class="fld city-box ${cityErr ? 'err' : ''}" data-fld="city">
               <label class="lbl" for="city">Город получателя</label>
-              <input class="inp" id="city" autocomplete="off" role="combobox" aria-expanded="${ui.cityOpen}" placeholder="Начните вводить город" value="${esc(S.co.cityTxt)}">
+              <input class="inp" id="city" ${cityErr ? 'aria-invalid="true" aria-describedby="city-error"' : ''} autocomplete="off" role="combobox" aria-expanded="${ui.cityOpen}" placeholder="Начните вводить город" value="${esc(S.co.cityTxt)}">
+              ${cityErr ? '<span class="err-t" id="city-error">Укажите город</span>' : ''}
               <div id="cityList">${ui.cityOpen ? cityList(S.co.cityTxt) : ''}</div>
-              ${cityErr ? '<span class="err-t">Укажите город</span>' : ''}
             </div>
             ${gs.map((g, i) => sellerBlock(g, i, gs.length)).join('')}
           </section>
@@ -1385,7 +1385,11 @@
     if (st === 1) { for (const n of ['fio', 'email', 'phone']) if (fieldError(n)) return `[data-fld="${n}"]`; return null; }
     if (st === 2) {
       if (!S.co.city) return '[data-fld="city"]';
-      for (const g of coGroups()) { const d = S.co.dl[g.sid]; if (!d || (DELIVERY[d].needs === 'pvz' && !S.co.pvz[g.sid])) return `#so-${g.sid}`; }
+      for (const g of coGroups()) {
+        const d = S.co.dl[g.sid];
+        if (!d) return `#so-${g.sid} [role="radiogroup"]`;
+        if (DELIVERY[d].needs === 'pvz' && !S.co.pvz[g.sid]) return `#so-${g.sid} [data-act="pvz"]`;
+      }
       for (const n of ['street', 'house', 'index']) if (fieldError(n)) return `[data-fld="${n}"]`;
       for (const g of addressOrders().slice(1)) {
         if (!S.co.addr?.[g.sid]) continue;
@@ -1396,6 +1400,16 @@
     }
     return null;
   }
+  function showCheckoutError(selector) {
+    ui.submitted = true;
+    render();
+    const field = document.querySelector(selector);
+    if (!field) return;
+    const control = field.matches('input, button') ? field : field.querySelector('input, button');
+    const target = control?.closest('.opt') || field;
+    target.scrollIntoView({ block: 'center' });
+    control?.focus({ preventScroll: true });
+  }
   function submit() {
     if (ui.loading) return;
     ui.submitted = true;
@@ -1403,12 +1417,7 @@
     const bad = stepError(1) || stepError(2);
     if (bad) {
       ui.coStep = /fio|email|phone/.test(bad) ? 1 : 2;
-      render();
-      const el = document.querySelector(bad);
-      if (el) {
-        ui.modal = { checkoutError: bad, message: el.querySelector('.err-t')?.textContent || 'Проверьте данные заказа' };
-        overlay(); ovEl.querySelector('button[data-act="fixCheckout"]').focus();
-      }
+      showCheckoutError(bad);
       return;
     }
     ui.loading = true; render();
@@ -1549,18 +1558,32 @@
     const [min, max] = f.price || [];
     return (!from || date >= from) && (!to || date <= to) && (!min || price >= +min) && (!max || price <= +max);
   }
+  function lkRangeValue(key, from, to) {
+    const date = key === 'date';
+    const format = date ? displayLkDate : fmt;
+    if (!from) return to ? (date ? 'по ' : 'до ') + format(to) : '';
+    if (!to) return (date ? 'с ' : 'от ') + format(from);
+    if (from === to) return format(from);
+    if (!date) return format(from).replace(/ ₽$/, '') + ' – ' + format(to);
+    const start = format(from), end = format(to);
+    if (from.slice(0, 7) === to.slice(0, 7)) return start.slice(0, 2) + '–' + end;
+    return (from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, 5) : start) + ' – ' + end;
+  }
   function lkRange(section, key, title) {
     const [from = '', to = ''] = lkFilters(section)[key] || [];
     const isDate = key === 'date';
-    const applied = Boolean(from || to);
+    const value = lkRangeValue(key, from, to);
     const id = `range-${section}-${key}`;
     const fields = isDate ? `<div class="lk-date-fields">${[['from', 'С', from], ['to', 'По', to]].map(([name, label, value]) => `<label class="fld"><span class="lbl">${label}</span><span class="lk-date-input"><input class="inp" type="text" inputmode="numeric" autocomplete="off" placeholder="ДД.ММ.ГГГГ" name="${name}" aria-label="${name === 'from' ? 'Начало периода' : 'Конец периода'}" value="${displayLkDate(value)}">${ic('calendar', 16)}</span></label>`).join('')}</div><div class="lk-calendar" role="group" aria-label="Календарь">
       <div class="lk-calendar-head"><button class="icon-btn" type="button" data-lk-month="-1" aria-label="Предыдущий месяц">${ic('left', 16)}</button><strong data-lk-month-label aria-live="polite"></strong><button class="icon-btn" type="button" data-lk-month="1" aria-label="Следующий месяц">${ic('right', 16)}</button></div>
       <div class="lk-calendar-week" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(label => `<span>${label}</span>`).join('')}</div><div class="lk-calendar-days"></div></div>`
       : `<div class="lk-range-fields"><label class="fld"><span class="lbl">От, ₽</span><input class="inp" type="number" name="from" min="0" value="${esc(from)}"></label><label class="fld"><span class="lbl">До, ₽</span><input class="inp" type="number" name="to" min="0" value="${esc(to)}"></label></div>`;
-    return `<details class="lk-range" name="lk-${section}-range" id="${id}"><summary class="dd-btn"${applied ? ` data-applied aria-label="${title} · задано"` : ''}><span class="dd-v">${title}${applied ? '<span class="lk-range-applied"> · задано</span>' : ''}</span>${ic('down', 16)}</summary>
+    return `<details class="lk-range" name="lk-${section}-range" id="${id}"><summary class="dd-btn"${value ? ` data-applied aria-label="${title}, ${esc(value)}"` : ''}><span class="dd-v">${value ? `<span class="lk-range-label">${title}</span>${esc(value)}` : title}</span>${ic('down', 16)}</summary>
       <form class="lk-range-box" data-form="lkRange" data-section="${section}" data-key="${key}">${fields}
       <div class="between"><button class="btn ghost" type="button" data-act="lkRangeReset" data-section="${section}" data-key="${key}">Сбросить</button><button class="btn primary" type="submit">Применить</button></div></form></details>`;
+  }
+  function lkNoMatches(title, resetAction) {
+    return `<div class="empty lk-no-matches"><div class="ico">${ic('search', 28)}</div><p class="h3">${title}</p><p class="c2">Измените поиск или фильтры</p><button class="btn secondary" data-act="${resetAction}">Сбросить фильтры</button></div>`;
   }
   const lkMonthFormat = new Intl.DateTimeFormat('ru', { month: 'long', year: 'numeric' });
   const displayLkDate = value => value.split('-').reverse().join('.');
@@ -1734,6 +1757,7 @@
     return o.trackUrl || links[o.dl] || '';
   }
   function trackOrderLink(o) {
+    if (o.st === 'got') return '';
     const url = trackingUrl(o);
     return url ? `<a class="btn ghost track-order-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Отследить заказ №${o.no}">Отследить</a>` : '';
   }
@@ -1826,7 +1850,7 @@
         <div class="order-filters-main"><input class="inp lk-q" id="lkQ" placeholder="${orderSearchPlaceholder()}" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${compactOrderFilters.matches ? '' : statusAndSort}<button type="button" class="btn secondary order-filters-toggle" data-act="lkMoreFilters" aria-expanded="${filtersOpen}" aria-controls="order-extra-filters">${compactOrderFilters.matches ? 'Фильтры' : 'Ещё фильтры'}${ic('down', 16)}</button></div>
         <div class="order-filters-extra" id="order-extra-filters"${filtersOpen ? '' : ' hidden'}>${compactOrderFilters.matches ? statusAndSort : ''}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${lkRange('orders', 'date', 'Дата заказа')}${lkRange('orders', 'price', 'Цена')}</div>
       </div>
-      ${list.length ? lkPage('orders', list, 6, lkCard) : `<div class="empty"><div class="ico">${ic('search', 28)}</div><p class="h3">Заказов не найдено</p><p class="c2">Измените поиск или фильтры</p><button class="btn secondary" data-act="lkReset">Сбросить фильтры</button></div>`}`
+      ${list.length ? lkPage('orders', list, 6, lkCard) : lkNoMatches('Заказов не найдено', 'lkReset')}`
         : `<div class="empty"><div class="ico">${ic('cart', 28)}</div><p class="h3">Пока нет покупок</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши заказы, оплата и чеки</p><a class="btn primary" href="#/catalog">Перейти в каталог</a></div>`}`);
   }
   function pageLk(r) {
@@ -1980,14 +2004,15 @@
     if (!l.over && !own) {
       if (S.flags.minus && isAuth()) form = `<div class="note bad">${ic('alert')}<div class="body">Баланс ниже нуля. Пополните его, чтобы участвовать в торгах</div></div>`;
       else {
-        const arm = ui.bidArm; const lead = ls.st === 'lead';
+        const blitz = isAuth() && ui.blitzLot === a.id && x.blitz;
+        const arm = blitz || ui.bidArm; const lead = ls.st === 'lead';
         form = arm ? `<div class="bid-arm">
-            <p class="bid-arm-l">Подтвердите ставку</p>
+            <p class="bid-arm-l">${blitz ? 'Подтвердите покупку по блиц-цене' : 'Подтвердите ставку'}</p>
             <p class="bid-arm-a">${fmt(arm)}</p>
-            <p class="bid-arm-s">${l.bids ? `Текущая ставка ${fmt(l.price)}` : `Стартовая цена ${fmt(l.price)}`}. Отменить ставку нельзя</p>
-            ${lead ? `<p class="bid-arm-w">${ic('info', 16)}<span>Ваша ставка уже лидирует</span></p>` : ''}${arm >= l.price * 3 ? `<p class="bid-arm-w bad">${ic('alert', 16)}<span>Это в ${Math.floor(arm / l.price)} ${plural(Math.floor(arm / l.price), 'раз', 'раза', 'раз')} больше текущей ставки</span></p>` : ''}
-            <button class="btn primary lg block" id="bidOk" data-act="bidDo">Подтвердить ставку</button>
-            <button class="linkbtn bid-arm-e" data-act="bidBack">Изменить сумму</button>
+            <p class="bid-arm-s">${blitz ? 'Торги завершатся, а лот появится в вашей корзине. На оформление заказа будет 48 часов' : `${l.bids ? `Текущая ставка ${fmt(l.price)}` : `Стартовая цена ${fmt(l.price)}`}. Отменить ставку нельзя`}</p>
+            ${!blitz && lead ? `<p class="bid-arm-w">${ic('info', 16)}<span>Ваша ставка уже лидирует</span></p>` : ''}${!blitz && arm >= l.price * 3 ? `<p class="bid-arm-w bad">${ic('alert', 16)}<span>Это в ${Math.floor(arm / l.price)} ${plural(Math.floor(arm / l.price), 'раз', 'раза', 'раз')} больше текущей ставки</span></p>` : ''}
+            <button class="btn primary lg block" id="bidOk" data-act="${blitz ? 'blitzDo' : 'bidDo'}">${blitz ? 'Подтвердить покупку' : 'Подтвердить ставку'}</button>
+            <button class="linkbtn bid-arm-e" data-act="${blitz ? 'blitzBack' : 'bidBack'}">${blitz ? 'Отмена' : 'Изменить сумму'}</button>
           </div>`
           : `<div class="bid-f"><label class="lbl" for="bidI">Ваша ставка, ₽</label><div class="bid-row"><input class="inp" id="bidI" aria-invalid="${!!ui.bidErr}" inputmode="numeric" value="${esc(ui.bidV !== undefined ? ui.bidV : l.next)}"><button class="btn primary" data-act="${isAuth() ? 'bidGo' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы сделать ставку"'}>Сделать ставку</button></div>
           ${ui.bidErr ? `<p class="err-t" role="alert">${ic('alert', 14)}<span>${esc(ui.bidErr)}</span></p>` : `<p class="hint">Минимум ${fmt(l.next)} · шаг ${fmt(l.step)}</p>`}</div>
@@ -2041,7 +2066,7 @@
   function lotSticky(a) {
     const l = lotInfo(a);
     if (l.ls.st === 'won') return `<div class="sticky-bar"><div class="sum"><span class="t12 c3">Вы выиграли</span><b>${fmt(l.ls.my)}</b></div><button class="btn primary lg" data-act="wonGo" data-id="${a.id}" data-p="${l.ls.my}">В корзину</button></div>`;
-    if (l.over || isOwnLot(a) || (isAuth() && S.flags.minus) || ui.bidArm) return '';
+    if (l.over || isOwnLot(a) || (isAuth() && S.flags.minus) || ui.bidArm || ui.blitzLot === a.id) return '';
     return `<div class="sticky-bar"><div class="sum"><span class="t12 c3">${l.bids ? 'Текущая ставка' : 'Стартовая цена'}</span><b>${fmt(l.price)}</b></div><button class="btn primary lg" data-act="bidFocus">Сделать ставку</button></div>`;
   }
 
@@ -2086,7 +2111,7 @@
     return lkShell('auctions', `<h1 class="h1" style="margin-bottom:12px">Торги</h1>
       ${data.length ? `<div class="lk-bar lk-bid-bar"><div class="tabs-seg scroll-x bid-tabs">${[['all', 'Все'], ['on', 'Активные'], ['off', 'Завершённые']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="bidTab" data-v="${k}">${l}</button>`).join('')}</div></div>
       <div class="lk-flt lk-flt-bids">${dd('bidRes', res, [['all', 'Итог'], ['win', 'Выигранные'], ['lose', 'Проигранные']], { aria: 'Итог торгов' })}${lkRange('auctions', 'date', 'Дата окончания')}${lkRange('auctions', 'price', 'Цена')}</div>
-      ${list.length ? lkPage('auctions', list, BID_PAGE_SIZE, card, 'bid-tile-grid') : `<div class="empty"><p class="h3">Ничего не найдено</p><p class="c2">Измените фильтры</p><button class="btn secondary" data-act="bidReset">Сбросить фильтры</button></div>`}`
+      ${list.length ? lkPage('auctions', list, BID_PAGE_SIZE, card, 'bid-tile-grid') : lkNoMatches('Торгов не найдено', 'bidReset')}`
         : `<div class="empty"><div class="ico">${ic('gavel', 28)}</div><p class="h3">Вы пока не участвовали в торгах</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши ставки и выигранные лоты</p><a class="btn primary" href="#/catalog" data-act="tab" data-v="auc">К торгам</a></div>`}`);
   }
 
@@ -2135,12 +2160,6 @@
         <button class="prof-i" data-act="logout">Выход</button>
       </nav></div>`;
     }
-    if (ui.modal?.checkoutError) {
-      h += `<div class="scrim" data-act="fixCheckout"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="checkoutErrorTitle" aria-describedby="checkoutErrorText" data-stop>
-        <div class="modal-hd"><h2 class="h3" id="checkoutErrorTitle">Проверьте заказ</h2></div>
-        <div class="modal-bd" id="checkoutErrorText">${esc(ui.modal.message)}</div>
-        <div class="modal-ft"><button class="btn primary" data-act="fixCheckout">Исправить</button></div></div></div>`;
-    }
     h += lkModals();
     if (ui.modal?.report) {
       const { reason, comment } = ui.modal.report;
@@ -2174,10 +2193,12 @@
   /* ---------- Рендер ---------- */
   const PAGES = { home: pageHome, catalog: pageCatalog, item: pageItem, cart: pageCart, checkout: pageCheckout, success: pageSuccess, reviews: pageSellerReviews, lk: pageLk, lot: pageLot, bidder: pageBidder };
   function itemSticky(it) {
-    if (isOwn(it)) return `<div class="sticky-bar"><div class="sum"><b>${fmt(it.price)}</b><span class="t12 c3">${S.flags.soldOut ? 'Нет в наличии' : stockTxt(it)}</span></div>${ownEdit('secondary lg')}</div>`;
-    if (S.flags.soldOut) return `<div class="sticky-bar"><div class="sum"><b>${fmt(it.price)}</b><span class="t12 c3">Нет в наличии</span></div><a class="btn secondary lg" href="#/catalog" data-act="nodeq" data-v="${esc(it.cat)}">Похожие товары</a></div>`;
+    const stock = stockTxt(it);
+    const sum = `<div class="sum"><b>${fmt(it.price)}</b>${stock ? `<span class="t12 c3">${stock}</span>` : ''}</div>`;
+    if (isOwn(it)) return `<div class="sticky-bar">${sum}${ownEdit('secondary lg')}</div>`;
+    if (S.flags.soldOut || it.stock === 0) return `<div class="sticky-bar">${sum}<a class="btn secondary lg" href="#/catalog" data-act="nodeq" data-v="${esc(it.cat)}">Похожие товары</a></div>`;
     const c = inCart(it.id);
-    return `<div class="sticky-bar"><div class="sum"><b>${fmt(it.price)}</b><span class="t12 c3">${stockTxt(it)}</span></div>${favBtn(it, S.favs.includes(it.id))}${c ? `${qtyStep(it, c, 'lg')}<a class="icon-btn line lg" href="#/cart" aria-label="Перейти в корзину">${ic('cart', 20)}</a>` : `<button class="btn primary lg" data-act="add" data-id="${it.id}">В корзину</button>`}</div>`;
+    return `<div class="sticky-bar">${sum}${favBtn(it, S.favs.includes(it.id))}${c ? `${qtyStep(it, c, 'lg')}<a class="icon-btn line lg" href="#/cart" aria-label="Перейти в корзину">${ic('cart', 20)}</a>` : `<button class="btn primary lg" data-act="add" data-id="${it.id}">В корзину</button>`}</div>`;
   }
   function render() {
     const r = route();
@@ -2331,11 +2352,6 @@
     return true;
   }
   const A = {
-    fixCheckout() {
-      const field = document.querySelector(ui.modal.checkoutError);
-      ui.modal = null; overlay(); field?.scrollIntoView({ block: 'center' });
-      field?.querySelector('input, button')?.focus({ preventScroll: true });
-    },
     recipientEdit() {
       ui.recipientDraft = Object.fromEntries(contactKeys.map(k => [k, S.form[k]]));
       render(); document.querySelector('[name="fio"]').focus();
@@ -2466,7 +2482,28 @@
       if (v < l.next) { ui.autoErr = `Автоставка должна быть не меньше ${fmt(l.next)}`; render(); return; }
       ui.autoErr = ''; ui.autoOpen = false; S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, l.ls, { auto: v, st: l.ls.st || 'lead', my: l.ls.my || l.next, price: l.ls.price || l.next, n: (l.ls.n || 0) + (l.ls.my ? 0 : 1) }); save(); render(); toast('Автоставка сохранена');
     },
-    blitz() { const a = byAny(route().id); winLot(a.id, LOTX[a.id].blitz); S.lot = S.lot || {}; S.lot[a.id] = { st: 'won', my: LOTX[a.id].blitz, price: LOTX[a.id].blitz, endedAt: Date.now() }; save(); render(); toast('Лот ваш и уже в корзине'); },
+    blitz() {
+      ui.blitzLot = route().id;
+      render();
+      document.getElementById('bidOk')?.focus();
+    },
+    blitzBack() {
+      ui.blitzLot = null;
+      render();
+      document.querySelector('[data-act="blitz"]')?.focus();
+    },
+    blitzDo() {
+      const a = byAny(route().id);
+      if (!a || ui.blitzLot !== a.id) return;
+      ui.blitzLot = null;
+      const lot = lotInfo(a);
+      if (!isAuth() || S.flags.minus || isOwnLot(a) || lot.over || !lot.x.blitz) { render(); return; }
+      const price = lot.x.blitz;
+      winLot(a.id, price);
+      S.lot ??= {};
+      S.lot[a.id] = { ...lot.ls, st: 'won', my: price, price, endedAt: Date.now() };
+      save(); render();
+    },
     mailSend() { ui.mailSent = true; overlay(); },
     mailDo() {
       const v = (document.getElementById('mailCode').value || '').trim();
@@ -2518,7 +2555,7 @@
     coNext() {
       if (!saveRecipient()) return;
       const bad = stepError(ui.coStep);
-      if (bad) { ui.submitted = true; render(); const e = document.querySelector(bad); if (e) { e.scrollIntoView({ block: 'center' }); } return; }
+      if (bad) { showCheckoutError(bad); return; }
       ui.submitted = false; ui.coStep += 1; render(); window.scrollTo(0, 0);
     },
     coBack() { ui.coStep -= 1; ui.submitted = false; render(); window.scrollTo(0, 0); },
@@ -2586,11 +2623,10 @@
     lbClose() { ui.lb = null; overlay(); },
     lbStep(el) { const n = byAny(route().id).photos.length; ui.lb = (ui.lb + (+el.dataset.d) + n) % n; overlay(); },
     qty(el) { ui.qty += +el.dataset.d; render(); },
-    add(el) { addCart(el.dataset.id, ui.qty); ui.qty = 1; S.notice = null; save(); render(); if (window.innerWidth >= 1024) toast('Товар в корзине', '#/cart', 'Перейти'); },
+    add(el) { addCart(el.dataset.id, ui.qty); ui.qty = 1; S.notice = null; save(); render(); },
     addc(el, ev) {
       ev.preventDefault();
-      if (keepSearch(el, () => { addCart(el.dataset.id, 1); save(); render(); })) return;
-      if (window.innerWidth >= 1024) toast('Товар в корзине', '#/cart', 'Перейти');
+      keepSearch(el, () => { addCart(el.dataset.id, 1); save(); render(); });
     },
     itab(el) {
       ui.tab = el.dataset.v; render();
@@ -2876,7 +2912,6 @@
         return;
       }
     }
-    if (ev.key === 'Escape' && ui.modal?.checkoutError) { A.fixCheckout(); return; }
     if (ev.key === 'Escape' && ui.modal?.filters) { A.closeFilters(); return; }
     if (ev.key === 'Escape' && (ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute')) { A.closeModal(); return; }
     if (ev.key === 'Escape') {
@@ -2906,7 +2941,7 @@
   document.addEventListener('scroll', placeTip, { passive: true, capture: true });
   window.addEventListener('hashchange', () => {
     ui.modal = null; ui.lotFeedCount = 0; ui.resetScroll = true;
-    ui.applied = null; ui.fTip = null; ui.bidArm = null; ui.bidV = undefined; ui.bidErr = ''; ui.menu = false; ui.drawer = false; ui.toast = null; ui.photo = 0; ui.tab = 'desc'; ui.descOpen = false; ui.qty = 1; ui.lb = null; ui.crumbs = false; ui.revSort = 'new';
+    ui.applied = null; ui.fTip = null; ui.bidArm = null; ui.blitzLot = null; ui.bidV = undefined; ui.bidErr = ''; ui.menu = false; ui.drawer = false; ui.toast = null; ui.photo = 0; ui.tab = 'desc'; ui.descOpen = false; ui.qty = 1; ui.lb = null; ui.crumbs = false; ui.revSort = 'new';
     ui.okAnim = null;
     if (route().name === 'checkout') { S.notice = null; ui.coStep = 1; }
     window.scrollTo(0, 0); render();

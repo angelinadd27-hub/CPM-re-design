@@ -160,10 +160,66 @@
   const isAuth = () => role() !== 'guest';
   const isOwn = (it) => role() === 'seller' && !!it && it.seller === OWN_SELLER;
   const myName = () => (role() === 'seller' ? SELLERS[OWN_SELLER].name : 'User1');
+  const addressKeys = ['street', 'house', 'flat', 'index'];
+  const deliveryKey = () => KEY + '-delivery-' + role();
+  function readDelivery() {
+    try { return JSON.parse(localStorage.getItem(deliveryKey())) || {}; }
+    catch { return {}; }
+  }
+  let deliveryHistory = readDelivery();
+  function rememberDelivery(update) {
+    const city = S.co.city;
+    if (!city) return;
+    const history = { ...deliveryHistory, ...readDelivery(), city };
+    const entry = history[city] || {};
+    update(entry);
+    history[city] = entry;
+    deliveryHistory = history;
+    try { localStorage.setItem(deliveryKey(), JSON.stringify(history)); } catch { /* доступно до конца сессии */ }
+  }
+  function addressFrom(form) {
+    return Object.fromEntries(addressKeys.map(key => [key, form[key] || '']));
+  }
+  function useDeliveryCity(city) {
+    S.co.city = S.co.cityTxt = S.co.addressCity = city;
+    Object.assign(S.form, addressFrom(deliveryHistory[city]?.address || {}));
+    S.co.addr = {};
+    S.co.pvz = {};
+  }
+  function selectedPoint(sid) {
+    const method = S.co.dl[sid];
+    if (DELIVERY[method]?.needs !== 'pvz') return null;
+    const id = S.co.pvz[sid] || deliveryHistory[S.co.city]?.points?.[method];
+    return PVZ.find(point => point.id === id);
+  }
+  function rememberDraft() {
+    rememberDelivery(entry => {
+      entry.address = addressFrom(S.form);
+      entry.points ??= {};
+      for (const [sid, id] of Object.entries(S.co.pvz)) {
+        if (DELIVERY[S.co.dl[sid]]?.needs === 'pvz') entry.points[S.co.dl[sid]] = id;
+      }
+    });
+  }
+  if (!S.co.city && !S.co.cityTxt && deliveryHistory.city) useDeliveryCity(deliveryHistory.city);
+  if (S.co.city && !deliveryHistory.city) rememberDraft();
+  S.co.addressCity ||= S.co.city;
   function setRole(r) {
     ui.recipientDraft = null;
+    const previousRole = role();
     S.flags.role = r; ui.replyTo = null;
-    if (r === 'guest') { S.favs = []; S.form = {}; S.lot = {}; S.lotDemo = 'live'; S.cart = S.cart.filter((c) => !(S.won && S.won[c.id])); S.won = {}; }
+    if (r === 'guest' && previousRole !== 'guest') { S.favs = []; S.form = {}; S.lot = {}; S.lotDemo = 'live'; S.cart = S.cart.filter((c) => !(S.won && S.won[c.id])); S.won = {}; }
+    if (r !== previousRole) {
+      const guestHistory = deliveryHistory;
+      deliveryHistory = readDelivery();
+      if (previousRole === 'guest' && r !== 'guest' && !deliveryHistory.city && S.co.city) {
+        deliveryHistory = guestHistory;
+        rememberDraft();
+      } else {
+        useDeliveryCity(deliveryHistory.city || '');
+        resetBadDl();
+      }
+    }
     if (r === 'seller') {
       S.cart = S.cart.filter((c) => !isOwn(byId(c.id)));
       S.favs = S.favs.filter((id) => !isOwn(byAny(id)));
@@ -201,32 +257,33 @@
     if (name === 'multi' || name === 'cash') {
       S.cart = [{ id: 'strudd', qty: 1, on: true }, { id: 'assassins', qty: 2, on: true }];
       S.co = DEF().co;
-      fillForm();
+      fillForm(true);
       S.flags.fail = 'none';
       ui.coStep = 1;
       ui.recipientDraft = null;
       ui.opened = {};
       if (name === 'cash') {
-        S.co.city = S.co.cityTxt = SELLERS.pocket.city;
+        useDeliveryCity(SELLERS.pocket.city);
         S.co.dl.pocket = 'pickup'; S.co.pay.pocket = 'cash';
       }
     }
     if (name === 'twoPro') {
       S.co = DEF().co;
       S.cart = [{ id: 'assassins', qty: 1, on: true }, { id: 'zeratul', qty: 1, on: true }];
-      fillForm();
+      fillForm(true);
     }
     if (name === 'three') S.cart = [{ id: 'strudd', qty: 1, on: true }, { id: 'assassins', qty: 2, on: true }, { id: 'trukk', qty: 1, on: true }];
     S.flags.itemOut = S.flags.partial = S.flags.minSum = false;
     ui.submitted = false; ui.touched = {}; S.banner = null; S.notice = null;
   }
-  function fillForm() {
+  function fillForm(useHistory = false) {
     S.form = { email: 'ivanov@example.com', phone: '+7 (900) 123-45-67', fio: 'Иванов Иван Иванович', street: 'ул. Садовая', house: '1', flat: '10', index: '101000' };
-    S.co.city = S.co.cityTxt = 'Москва';
+    S.co.city = S.co.cityTxt = S.co.addressCity = 'Москва';
+    if (useHistory && deliveryHistory.city) useDeliveryCity(deliveryHistory.city);
     groups(true).forEach((g) => {
       const d = g.seller.deliveries.includes('post') ? 'post' : g.seller.deliveries.includes('tk') ? 'tk' : g.seller.deliveries[0];
       S.co.dl[g.sid] = d; S.co.pay[g.sid] = 'card';
-      if (DELIVERY[d].needs === 'pvz') S.co.pvz[g.sid] = PVZ[0].id;
+      if (DELIVERY[d].needs === 'pvz' && !selectedPoint(g.sid)) S.co.pvz[g.sid] = PVZ[0].id;
     });
   }
 
@@ -1201,8 +1258,8 @@
     const pickupHidden = s.deliveries.includes('pickup') && s.city !== city;
     const dl = co.dl[g.sid];
     const dlErr = ui.submitted && city && !dl;
-    const pvzErr = ui.submitted && dl && DELIVERY[dl].needs === 'pvz' && !co.pvz[g.sid];
-    const pvz = PVZ.find((p) => p.id === co.pvz[g.sid]);
+    const pvz = selectedPoint(g.sid);
+    const pvzErr = ui.submitted && dl && DELIVERY[dl].needs === 'pvz' && !pvz;
     return `<div class="seller-order ${dlErr || pvzErr ? 'err' : ''}" id="so-${g.sid}">
       <div class="so-hd"><span class="sb">${n > 1 ? `Заказ ${i + 1} из ${n}: ` : ''}${esc(s.name)}</span>${s.pro ? '<span class="tag pro">PRO</span>' : ''}<span class="t12 c3">${esc(s.city)}</span></div>
       <div class="so-bd">
@@ -1391,7 +1448,7 @@
       for (const g of coGroups()) {
         const d = S.co.dl[g.sid];
         if (!d) return `#so-${g.sid} [role="radiogroup"]`;
-        if (DELIVERY[d].needs === 'pvz' && !S.co.pvz[g.sid]) return `#so-${g.sid} [data-act="pvz"]`;
+        if (DELIVERY[d].needs === 'pvz' && !selectedPoint(g.sid)) return `#so-${g.sid} [data-act="pvz"]`;
       }
       for (const n of ['street', 'house', 'index']) if (fieldError(n)) return `[data-fld="${n}"]`;
       for (const g of addressOrders().slice(1)) {
@@ -1444,7 +1501,13 @@
         render(); window.scrollTo(0, 0); return;
       }
       makeOrders();
-      for (const o of S.orders) delete S.co.promo[o.sid];
+      if (!deliveryHistory[S.co.city]) rememberDraft();
+      for (const o of S.orders) {
+        delete S.co.promo[o.sid];
+        delete S.co.pvz[o.sid];
+        if (S.co.addr) delete S.co.addr[o.sid];
+      }
+      if (deliveryHistory[S.co.city]?.address) Object.assign(S.form, deliveryHistory[S.co.city].address);
       S.co.certificates = []; resetCodeEntry();
       S.cart = S.cart.filter((c) => !c.on || isOut(c)); S.banner = null; S.co.surcharge = null;
       save(); ui.submitted = false; ui.touched = {}; go('#/success');
@@ -1453,7 +1516,7 @@
   function makeOrders() {
     const d48 = new Date(Date.now() + 48 * 3600000);
     S.orders = checkoutPrices().map(({g, promos, certificates, fee, total}, i) => ({
-      no: 464801 + i, sid: g.sid, dl: S.co.dl[g.sid], pay: selectedPay(g), pvz: DELIVERY[S.co.dl[g.sid]].needs === 'pvz' ? S.co.pvz[g.sid] : null, sum: g.sum, delivery: dlPrice(g) || 0, promos, certificates, fee, total, createdAt: d48.getTime() - 48 * 3600000, deadline: d48.getTime(),
+      no: 464801 + i, sid: g.sid, dl: S.co.dl[g.sid], pay: selectedPay(g), pvz: selectedPoint(g.sid)?.id || null, sum: g.sum, delivery: dlPrice(g) || 0, promos, certificates, fee, total, createdAt: d48.getTime() - 48 * 3600000, deadline: d48.getTime(),
       lines: g.lines.map((l) => ({ id: l.id, qty: l.qty })),
     }));
     S.wonDone = (S.wonDone || []).concat(coGroups().reduce((a, g) => a.concat(g.lines.filter((l) => l.item.lot).map((l) => l.id)), []));
@@ -1462,7 +1525,7 @@
   function ensureOrders() {
     if (S.orders) return;
     if (!S.cart.length) preset('one');
-    fillForm(); makeOrders(); S.cart = [];
+    fillForm(true); makeOrders(); S.cart = [];
   }
 
   /* ---------- Успех ---------- */
@@ -2593,7 +2656,11 @@
       S.comments[id] = list; ui.replyTo = null; save(); render();
     },
     addrOn(el) { S.co.addr = S.co.addr || {}; S.co.addr[el.dataset.s] = {}; save(); render(); },
-    addrOff(el) { delete S.co.addr[el.dataset.s]; save(); render(); },
+    addrOff(el) {
+      delete S.co.addr[el.dataset.s];
+      rememberDelivery(entry => { entry.address = addressFrom(S.form); });
+      save(); render();
+    },
     coNext() {
       if (!saveRecipient()) return;
       const bad = stepError(ui.coStep);
@@ -2692,9 +2759,20 @@
     rmOff() { if (!S.cart.some((c) => c.on)) { toast('Отметьте товары, которые хотите удалить'); return; } ui.undo = S.cart.slice(); S.cart = S.cart.filter((c) => !c.on); if (!S.cart.some(isOut)) S.notice = null; save(); render(); toast('Товары убраны из корзины', null, 'Отменить', 'undoRm'); },
     open(el) { ui.opened[el.dataset.k] = true; render(); },
     close(el) { const k = el.dataset.k; ui.opened[k] = false; if (k[0] === 'c') delete S.co.comment[el.dataset.s]; save(); render(); },
-    city(el) { S.co.city = S.co.cityTxt = el.dataset.v; ui.cityOpen = false; resetBadDl(); save(); render(); },
+    city(el) {
+      const city = el.dataset.v;
+      if (city !== S.co.addressCity) useDeliveryCity(city);
+      else S.co.city = S.co.cityTxt = city;
+      rememberDelivery(entry => { entry.address ??= addressFrom(S.form); });
+      ui.cityOpen = false; resetBadDl(); save(); render();
+    },
     pvz(el, ev) { ev.preventDefault(); ui.modal = { pvz: el.dataset.s }; overlay(); },
-    pvzPick(el) { S.co.pvz[el.dataset.s] = el.dataset.v; ui.modal = null; save(); render(); },
+    pvzPick(el) {
+      const { s: sid, v: id } = el.dataset;
+      S.co.pvz[sid] = id;
+      rememberDelivery(entry => { (entry.points ??= {})[S.co.dl[sid]] = id; });
+      ui.modal = null; save(); render();
+    },
     chooseCodeSeller(el) { applyDiscount(el.dataset.s); },
     removeCode(el) {
       const { code, s } = el.dataset;
@@ -2708,7 +2786,11 @@
     submit() { if (!ui.loading) submit(); },
   };
   function setPhoto(i) { ui.photo = i; const st = document.getElementById('strip'); if (st) st.scrollTo({ left: i * st.clientWidth, behavior: 'smooth' }); }
-  function resetBadDl() { coGroups().forEach((g) => { if (S.co.dl[g.sid] === 'pickup' && g.seller.city !== S.co.city) delete S.co.dl[g.sid]; }); }
+  function resetBadDl() {
+    for (const [sid, method] of Object.entries(S.co.dl)) {
+      if (method === 'pickup' && SELLERS[sid]?.city !== S.co.city) delete S.co.dl[sid];
+    }
+  }
 
   document.addEventListener('click', (ev) => {
     const t = ev.target;
@@ -2769,7 +2851,7 @@
     if (t.dataset.actChg === 'line') { inCart(t.dataset.id).on = t.checked; save(); render(); return; }
     if (t.dataset.actChg === 'all') { S.cart.forEach((c) => { c.on = t.checked; }); save(); render(); return; }
     if (t.name === 'dlNew') { ui.dlNew = t.value; overlay(); return; }
-    if (t.dataset.actChg === 'dl') { S.co.dl[t.dataset.s] = t.value; save(); render(); return; }
+    if (t.dataset.actChg === 'dl') { delete S.co.pvz[t.dataset.s]; S.co.dl[t.dataset.s] = t.value; save(); render(); return; }
     if (t.dataset.actChg === 'safe') {
       if (t.checked) S.co.pay[t.dataset.s] = 'safe';
       else if (S.co.pay[t.dataset.s] === 'safe') delete S.co.pay[t.dataset.s];
@@ -2855,6 +2937,7 @@
     if (t.dataset.addr) {
       const {addr, k} = t.dataset;
       S.co.addr[addr][k] = t.value;
+      rememberDelivery(entry => { entry.address = addressFrom(S.co.addr[addr]); });
       if (ui.submitted) {
         const err = ownAddressError(addr, k);
         const box = t.closest('.fld');
@@ -2870,7 +2953,11 @@
     if (t.name && FIELD[t.name]) {
       if (t.name === 'phone') t.value = phoneMask(t.value);
       if (ui.recipientDraft && contactKeys.includes(t.name)) ui.recipientDraft[t.name] = t.value;
-      else { S.form[t.name] = t.value; save(); }
+      else {
+        S.form[t.name] = t.value;
+        if (addressKeys.includes(t.name)) rememberDelivery(entry => { entry.address = addressFrom(S.form); });
+        save();
+      }
       if (ui.touched[t.name] || ui.submitted) refreshField(t.name, t);
     }
   });
@@ -3039,7 +3126,12 @@
     }
     if (m.type === 'mfm-fill') { if (!S.cart.length) preset('one'); fillForm(); ui.submitted = false; save(); render(); }
     if (m.type === 'mfm-empty-submit') { resetCodeEntry(); S.form = {}; S.co = DEF().co; save(); render(); setTimeout(submit, 0); }
-    if (m.type === 'mfm-reset') { resetCodeEntry(); S = DEF(); save(); Object.assign(ui, { submitted: false, touched: {}, opened: {}, recipientDraft: null }); go('#/'); render(); }
+    if (m.type === 'mfm-reset') {
+      for (const r of ['guest', 'buyer', 'seller']) {
+        try { localStorage.removeItem(KEY + '-delivery-' + r); } catch { /* нет хранилища */ }
+      }
+      deliveryHistory = {};
+      resetCodeEntry(); S = DEF(); save(); Object.assign(ui, { submitted: false, touched: {}, opened: {}, recipientDraft: null }); go('#/'); render(); }
   });
 
 

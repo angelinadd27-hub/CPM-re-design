@@ -1244,6 +1244,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 /* Окна заказа и ставки */
 .lk-modal .modal-ft { display: grid; gap: 8px; }
 .lk-modal .modal-ft > * { margin: 0; }
+.lk-modal .modal-ft .bid-arm-e { justify-self: stretch; justify-content: center; min-height: var(--h-lg); padding: 0 16px; }
 .lk-modal .rc .lbl-b { margin: 0; }
 .lk-modal .rc-drop, .lk-modal .rc-f { margin-block: 8px 0; }
 .lk-modal .lk-copy { display: grid; place-items: center; color: var(--text-3); }
@@ -1561,8 +1562,8 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 @media (min-width: 640px) { .bid-tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { .bid-tile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .bid-tile { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.bid-tile-photo { display: block; position: relative; aspect-ratio: 3 / 2; background: var(--surface-subtle); }
-.bid-tile-photo img { width: 100%; height: 100%; object-fit: cover; }
+.bid-tile-photo { display: block; position: relative; flex: none; aspect-ratio: 1; background: var(--surface-subtle); }
+.bid-tile-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .bid-tile-body { display: flex; flex-direction: column; align-items: start; flex: 1; gap: 6px; padding: 14px; }
 .bid-tile-spec { display: grid; gap: 4px; width: 100%; margin: 4px 0; }
 .bid-tile-spec div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: baseline; }

@@ -1955,11 +1955,10 @@
     const l = lotInfo(a); const s = SELLERS[a.seller]; const x = l.x; const ls = l.ls; const own = isOwnLot(a);
     const urgent = l.end - Date.now() <= URGENT_MS;
     const dl = s.deliveries.map((d) => DELIVERY[d].title).join(', ');
-    const reserve = x.reserve && l.price >= x.reserve ? '<span class="tag ok">Резерв достигнут</span>' : '';
     const cell = (k, t) => `<span><b data-c="${k}"></b><i>${t}</i></span>`;
     const head = l.over ? `<div class="bid-end"><span class="sb">Торги завершены</span><span class="t12 c2">${dateStr(new Date(l.end))}</span></div>`
       : `<div class="bt-cells ${urgent ? 'urgent' : ''}" data-cells="${l.end}"><p class="bt-l">До конца торгов</p><div class="bt-row">${cell('h', 'часов')}${cell('m', 'минут')}${cell('s', 'секунд')}</div></div>`;
-    const meta = `<button class="btn secondary sm bid-history-trigger" type="button" popovertarget="bid-history">${ic('list', 16)}${l.bids} ${plural(l.bids, 'ставка', 'ставки', 'ставок')}</button>${bidHistory(l)}${reserve}`;
+    const meta = `<button class="btn secondary sm bid-history-trigger" type="button" popovertarget="bid-history">${ic('list', 16)}${l.bids} ${plural(l.bids, 'ставка', 'ставки', 'ставок')}</button>${bidHistory(l)}`;
     const priceL = `<div><p class="t12 c2">${l.bids ? (l.over ? 'Последняя ставка' : 'Текущая ставка') : 'Стартовая цена'}</p><p class="price-big">${fmt(l.price)}</p></div>`;
     const price = `<div class="bid-now">${priceL}<div class="bid-meta">${meta}</div></div>`;
     let note = '';

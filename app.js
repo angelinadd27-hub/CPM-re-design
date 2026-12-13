@@ -492,13 +492,15 @@
         ${g.dots}
       </div>
       <div class="pc-body">
-        <a href="#/lot/${a.id}" class="pc-price">${fmt(lotInfo(a).price)}</a>
+        <div class="pc-buy">
+          <a href="#/lot/${a.id}" class="pc-price">${fmt(lotInfo(a).price)}</a>
+          <div class="pc-btns">${heart(a.id, fav)}<a class="btn primary sm pc-add wide" href="#/lot/${a.id}"><span class="lab-long">Сделать ставку</span><span class="lab-short">Ставка</span></a></div>
+        </div>
         <a href="#/lot/${a.id}" class="pc-link">
           <span class="pc-sub">${a.bids ? `${a.bids} ${plural(a.bids, 'ставка', 'ставки', 'ставок')}` : 'Ставок пока нет'}</span>
           <span class="pc-title">${esc(a.title)}</span>
-          ${sellerName(s)}${sellerRate(s)}
+          <span class="pc-sn">${esc(s.name)}<span class="pc-lot-city">, г. ${esc(s.city)}</span></span>${sellerRate(s)}
         </a>
-        <div class="pc-btns">${heart(a.id, fav)}<a class="btn primary sm pc-add wide" href="#/lot/${a.id}"><span class="lab-long">Сделать ставку</span><span class="lab-short">Ставка</span></a></div>
       </div>
     </article>`;
   }

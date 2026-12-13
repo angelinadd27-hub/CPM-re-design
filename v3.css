@@ -1576,8 +1576,8 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .bid-tile-spec dt { color: var(--text-2); }
 .bid-tile-spec dd { margin: 0; font-weight: 600; text-align: right; }
 .bid-tile-body .ord-ft { width: 100%; margin-top: auto; padding-top: 6px; }
-.pc-lot .pc-link { order: 2; }
-.pc-lot .pc-btns { order: 3; margin-top: auto; padding-top: 6px; justify-content: flex-end; }
+.pc-lot-city { display: none; }
+.lot-related .pc-lot-city { display: inline; }
 .lot-related-grid, .grid:has(> .pc-lot):not(:has(> .pc:not(.pc-lot))) { grid-auto-rows: 1fr; }
 
 .track-row { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }

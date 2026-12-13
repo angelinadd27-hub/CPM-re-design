@@ -1058,13 +1058,12 @@
             return `<section class="sg">
               <header class="sg-hd"><span class="sb">${esc(g.seller.name)}</span>${g.seller.pro ? '<span class="tag pro">PRO</span>' : ''}<span class="row t12 c2" style="gap:4px">${g.seller.reviews ? `${STAR}${g.seller.rating.toFixed(2)}` : 'Новый продавец'}</span><span class="t12 c3">${esc(g.seller.city)}</span></header>
               ${g.lines.map(cartLine).join('')}
-              ${desktopLayout.matches ? safe : ''}
               ${need || free ? `<div class="sg-ft">
                 ${need ? `<div class="note warn" role="status">${ic('alert')}<div class="body">Минимальная сумма заказа у продавца ${fmt(g.seller.minSum)}. Доберите товаров на ${fmt(need)}</div></div>` : ''}
                 ${free && !need ? `<div class="note ok">${ic('truck')}<div class="body">${gOn && gOn.sum >= free ? 'Бесплатная доставка!' : `Добавьте товаров на ${fmt(free - (gOn ? gOn.sum : 0))}, чтобы получить бесплатную доставку`}</div></div>` : ''}
               </div>` : ''}
               ${relatedBlock(g)}
-              ${desktopLayout.matches ? '' : safe}
+              ${safe}
             </section>`;
           }).join('')}
         </div>
@@ -1828,6 +1827,10 @@
       </div>
     </article>`;
   }
+  function lkTabButtons(action, selected, total, completed) {
+    const tabs = [['all', 'Все', total], ['on', 'Активные', total - completed], ['off', 'Завершённые', completed]];
+    return tabs.map(([key, label, count]) => `<button class="${selected === key ? 'on' : ''}" aria-pressed="${selected === key}" data-act="${action}" data-v="${key}">${label} ${count}</button>`).join('');
+  }
   function pageLkOrders() {
     const tab = ui.lkTab || 'all'; const q = (ui.lkQ || '').trim().toLowerCase(); const f = lkFilters('orders');
     const active = (o) => !['got', 'cancel'].includes(o.st);
@@ -1836,7 +1839,6 @@
     const list = all.filter(o => (tab === 'all' || (tab === 'on' ? active(o) : !active(o))) && hit(o) && (!f.st || f.st === 'all' || o.st === f.st) && (!f.pay || f.pay === 'all' || orderMethod(o) === f.pay) && (!f.dl || f.dl === 'all' || o.dl === f.dl) && lkInRange(f, o.createdAt, lkSum(o)));
     const sorters = { new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt, cheap: (a, b) => lkSum(a) - lkSum(b), dear: (a, b) => lkSum(b) - lkSum(a) };
     list.sort(sorters[f.sort || 'new']);
-    const tabs = [['all', 'Все', all.length], ['on', 'Активные', all.filter(active).length], ['off', 'Завершённые', all.filter((o) => !active(o)).length]];
     const stOpts = [['all', 'Статус']].concat(Object.keys(OST).map((k) => [k, OST[k].t]));
     const payOpts = [['all', 'Оплата']].concat(Object.keys(PAYWAY).map((k) => [k, PAYWAY[k].title]));
     const dlOpts = [['all', 'Доставка']].concat(Object.keys(DELIVERY).map((k) => [k, DELIVERY[k].title]));
@@ -1846,7 +1848,7 @@
     const filtersOpen = noMatches ? (ui.lkEmptyFiltersOpen ?? true) : Boolean(ui.lkMoreFilters);
     return lkShell('orders', `<h1 class="h1" style="margin-bottom:12px">Покупки</h1>
       ${S.flags.minus ? `<div class="note warn" style="margin-bottom:12px">${ic('alert')}<div class="body">Баланс ниже нуля, поэтому контакты второй стороны и отзывы недоступны. Пополните баланс, чтобы вернуть их</div></div>` : ''}
-      ${all.length ? `<div class="lk-bar lk-orders-bar"><div class="tabs-seg scroll-x">${tabs.map(([k, l, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="lkTab" data-v="${k}">${l} ${n}</button>`).join('')}</div></div>
+      ${all.length ? `<div class="lk-bar lk-orders-bar"><div class="tabs-seg scroll-x">${lkTabButtons('lkTab', tab, all.length, all.filter(o => !active(o)).length)}</div></div>
       <div class="lk-flt lk-flt-orders"${noMatches ? ' data-no-matches' : ''}>
         <div class="order-filters-main"><input class="inp lk-q" id="lkQ" placeholder="${orderSearchPlaceholder()}" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${compactOrderFilters.matches ? '' : statusAndSort}<button type="button" class="btn secondary order-filters-toggle" data-act="lkMoreFilters" aria-expanded="${filtersOpen}" aria-controls="order-extra-filters">${compactOrderFilters.matches ? 'Фильтры' : 'Ещё фильтры'}${ic('down', 16)}</button></div>
         <div class="order-filters-extra" id="order-extra-filters"${filtersOpen ? '' : ' hidden'}>${compactOrderFilters.matches ? statusAndSort : ''}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${lkRange('orders', 'date', 'Дата заказа')}${lkRange('orders', 'price', 'Цена')}</div>
@@ -1890,10 +1892,10 @@
       const seller = SELLERS[lkSeller(o)];
       const bySeller = o.by === 'seller';
       const order = `<div class="dispute-order"><h3 class="h3">Заказ №${o.no}</h3>${copyButton('Скопировать номер заказа', o.no)}</div>`;
-      const sellerStep = `<section class="dispute-step"><div><h3 class="sb">${bySeller ? 'Свяжитесь с пользователем по следующим контактам и уточните причину открытия спора' : 'Свяжитесь с продавцом'}</h3><p class="c2">${esc(seller.name)}</p></div>${sellerContacts(o)}</section>`;
-      if (!opened) return wrap('Открыть спор', `${order}<p>Сначала попробуйте договориться с продавцом. Если вопрос не решился, опишите проблему и откройте спор</p>${sellerStep}<form id="openDispute" data-form="openDispute"><label class="fld"><span class="lbl">Причина спора</span><textarea class="inp" name="reason" rows="3" maxlength="1000" required placeholder="Что случилось с заказом?">${esc(m.draft)}</textarea><span class="hint">Продавец увидит причину в заказе</span></label></form>`, '<button type="submit" form="openDispute" class="btn primary">Открыть спор</button><button class="btn ghost" data-act="closeModal">Отменить</button>');
+      const sellerStep = `<section class="dispute-step"><div><h3 class="sb">${bySeller ? 'Свяжитесь с пользователем по следующим контактам и уточните причину открытия спора' : 'Свяжитесь с продавцом'}</h3><p class="c2">${esc(seller.name)}</p></div>${sellerContacts(o)}</section>`;
+      if (!opened) return wrap('Открыть спор', `${order}<p>Сначала попробуйте договориться с продавцом. Если вопрос не решился, опишите проблему и откройте спор</p>${sellerStep}<form id="openDispute" data-form="openDispute"><label class="fld"><span class="lbl">Причина спора</span><textarea class="inp" name="reason" rows="3" maxlength="1000" required placeholder="Что случилось с заказом?">${esc(m.draft)}</textarea><span class="hint">Продавец увидит причину в заказе</span></label></form>`, '<button type="submit" form="openDispute" class="btn primary">Открыть спор</button><button class="btn ghost" data-act="closeModal">Отменить</button>');
       const reason = o.disputeReason ? `<div class="dispute-reason"><p class="sb">Причина спора</p><p>${esc(o.disputeReason)}</p></div>` : '';
-      const support = `<section class="dispute-step"><h3 class="sb">Обратитесь в поддержку, если вопрос остался</h3><p class="c2">Укажите номер заказа ${o.no} и опишите, что произошло</p>${supportChannels(o)}</section>`;
+      const support = `<section class="dispute-step"><h3 class="sb">Обратитесь в поддержку, если ${bySeller ? 'покупатель' : 'продавец'} вам не ответил или вопрос остался</h3><p class="c2">Укажите номер заказа ${o.no} и опишите, что произошло</p>${supportChannels(o)}</section>`;
       const close = canCloseDispute(o) ? `<button class="btn secondary" data-act="cfm" data-k="closeDispute" data-no="${o.no}">${o.by === 'auto' ? 'Заказ получен' : 'Закрыть спор'}</button>` : '';
       const footer = bySeller ? '' : `<button class="btn ghost" data-act="closeModal">Назад</button>${close}`;
       return wrap(lkOrderNote(o).h, `${order}${reason}${sellerStep}${support}`, footer);
@@ -2003,7 +2005,8 @@
     if (own) note = `<div class="note info">${ic('info')}<div class="body">Это ваш аукцион: ставить на него нельзя. Участников и ставки видно здесь</div></div>`;
     let form = '';
     if (!l.over && !own) {
-      if (S.flags.minus && isAuth()) form = `<div class="note bad">${ic('alert')}<div class="body">Баланс ниже нуля. Пополните его, чтобы участвовать в торгах</div></div>`;
+      const stopAuto = isAuth() && ls.auto ? `<div class="bid-auto-stop"><button type="button" class="linkbtn" data-act="autoStop" aria-describedby="auto-stop-hint">Отключить автоставку</button><p id="auto-stop-hint" class="t12 c2">Уже сделанная ставка останется в торгах</p></div>` : '';
+      if (S.flags.minus && isAuth()) form = `<div class="note bad">${ic('alert')}<div class="body">Баланс ниже нуля. Пополните его, чтобы участвовать в торгах</div></div>${stopAuto}`;
       else {
         const blitz = isAuth() && ui.blitzLot === a.id && x.blitz;
         const arm = blitz || ui.bidArm; const lead = ls.st === 'lead';
@@ -2018,7 +2021,7 @@
           : `<div class="bid-f"><label class="lbl" for="bidI">Ваша ставка, ₽</label><div class="bid-row"><input class="inp" id="bidI" aria-invalid="${!!ui.bidErr}" inputmode="numeric" value="${esc(ui.bidV !== undefined ? ui.bidV : l.next)}"><button class="btn primary" data-act="${isAuth() ? 'bidGo' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы сделать ставку"'}>Сделать ставку</button></div>
           ${ui.bidErr ? `<p class="err-t" role="alert">${ic('alert', 14)}<span>${esc(ui.bidErr)}</span></p>` : `<p class="hint">Минимум ${fmt(l.next)} · шаг ${fmt(l.step)}</p>`}</div>
           ${isAuth() ? `<button class="linkbtn" data-act="autoT" aria-expanded="${!!ui.autoOpen}">Автоставка ${ic(ui.autoOpen ? 'up' : 'down', 16)}</button>
-          ${ui.autoOpen ? `<div class="bid-auto"><p class="t12 c2">Поднимем вашу ставку на шаг, когда её перебьют, но не выше этой суммы</p><div class="row"><input class="inp" id="autoI" inputmode="numeric" placeholder="Сумма, ₽" aria-label="Сумма автоставки" value="${esc(ls.auto || '')}"><button class="btn secondary" data-act="autoGo">Сохранить</button></div>${ui.autoErr ? `<p class="err-t">${ic('alert', 14)}<span>${esc(ui.autoErr)}</span></p>` : ''}</div>` : ''}` : ''}
+          ${ui.autoOpen ? `<div class="bid-auto"><p class="t12 c2">Поднимем вашу ставку на шаг, когда её перебьют, но не выше этой суммы</p><div class="row"><input class="inp" id="autoI" inputmode="numeric" placeholder="Сумма, ₽" aria-label="Сумма автоставки" value="${esc(ls.auto || '')}"><button class="btn secondary" data-act="autoGo">Сохранить</button></div>${ui.autoErr ? `<p class="err-t">${ic('alert', 14)}<span>${esc(ui.autoErr)}</span></p>` : ''}${stopAuto}</div>` : ''}` : ''}
           ${x.blitz ? `<button class="btn lg block blitz" data-act="${isAuth() ? 'blitz' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы купить лот"'}>Купить по блиц-цене ${fmt(x.blitz)}</button>` : ''}`;
       }
     }
@@ -2093,6 +2096,7 @@
     const tab = ui.bidTab || 'all'; const f = lkFilters('auctions'); const res = f.result || 'all';
     const data = S.flags.noBids ? [] : LK_BIDS.map((b) => {
       const ls = S.lot?.[b.id];
+      if (b.example === 'auto' && ls?.auto !== undefined) return { ...b, auto: ls.auto };
       return !b.example && ls?.st ? { ...b, ...ls, my: ls.my || b.my } : b;
     });
     const done = (b) => ['won', 'wonDemo', 'lost', 'reserve', 'ended'].includes(b.st);
@@ -2110,7 +2114,7 @@
         <dl class="bid-tile-spec"><div><dt>Ваша ставка</dt><dd>${fmt(b.my)}</dd></div><div><dt>${done(b) ? 'Последняя ставка' : 'Текущая ставка'}</dt><dd>${fmt(b.price ?? a.price)}</dd></div>${b.auto ? `<div><dt>Автоставка</dt><dd>${fmt(b.auto)}</dd></div>` : ''}<div><dt>${done(b) ? 'Завершился' : 'Завершится'}</dt><dd>${dateStr(new Date(end))}</dd></div></dl>${need ? '<p class="ord-need">Оформите заказ за 48 часов</p>' : ''}<div class="ord-ft">${cta}</div></div></article>`;
     };
     return lkShell('auctions', `<h1 class="h1" style="margin-bottom:12px">Торги</h1>
-      ${data.length ? `<div class="lk-bar lk-bid-bar"><div class="tabs-seg scroll-x bid-tabs">${[['all', 'Все'], ['on', 'Активные'], ['off', 'Завершённые']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="bidTab" data-v="${k}">${l}</button>`).join('')}</div></div>
+      ${data.length ? `<div class="lk-bar lk-bid-bar"><div class="tabs-seg scroll-x bid-tabs">${lkTabButtons('bidTab', tab, data.length, data.filter(done).length)}</div></div>
       <div class="lk-flt lk-flt-bids">${dd('bidRes', res, [['all', 'Итог'], ['win', 'Выигранные'], ['lose', 'Проигранные']], { aria: 'Итог торгов' })}${lkRange('auctions', 'date', 'Дата окончания')}${lkRange('auctions', 'price', 'Цена')}</div>
       ${list.length ? lkPage('auctions', list, BID_PAGE_SIZE, card, 'bid-tile-grid') : lkNoMatches('Торгов не найдено', 'bidReset')}`
         : `<div class="empty"><div class="ico">${ic('gavel', 28)}</div><p class="h3">Вы пока не участвовали в торгах</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши ставки и выигранные лоты</p><a class="btn primary" href="#/catalog" data-act="tab" data-v="auc">К торгам</a></div>`}`);
@@ -2477,11 +2481,27 @@
       S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, ls, { st: 'lead', my: v, price: v, n: (ls.n || 0) + 1 }); S.lotDemo = 'lead';
       ui.bidArm = null; ui.bidV = undefined; save(); render(); toast('Ваша ставка учтена');
     },
-    autoT() { ui.autoOpen = !ui.autoOpen; render(); },
+    autoT() {
+      ui.autoOpen = !ui.autoOpen; ui.autoErr = ''; render();
+      document.querySelector(ui.autoOpen ? '#autoI' : '[data-act="autoT"]')?.focus({ preventScroll: true });
+    },
+    autoStop() {
+      const a = byAny(route().id);
+      if (!a || !isAuth() || isOwnLot(a)) return;
+      const { ls, over } = lotInfo(a);
+      if (over || !ls.auto) return;
+      S.lot = S.lot || {};
+      S.lot[a.id] = { ...ls, auto: 0 };
+      S.lotDemo = ls.st;
+      ui.autoOpen = false; ui.autoErr = '';
+      save(); render();
+      document.querySelector('[data-act="autoT"]')?.focus({ preventScroll: true });
+      toast('Автоставка отключена');
+    },
     autoGo() {
       const a = byAny(route().id); const l = lotInfo(a); const v = parseInt(document.getElementById('autoI').value.replace(/\D/g, ''), 10) || 0;
       if (v < l.next) { ui.autoErr = `Автоставка должна быть не меньше ${fmt(l.next)}`; render(); return; }
-      ui.autoErr = ''; ui.autoOpen = false; S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, l.ls, { auto: v, st: l.ls.st || 'lead', my: l.ls.my || l.next, price: l.ls.price || l.next, n: (l.ls.n || 0) + (l.ls.my ? 0 : 1) }); save(); render(); toast('Автоставка сохранена');
+      ui.autoErr = ''; ui.autoOpen = false; S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, l.ls, { auto: v, st: l.ls.st || 'lead', my: l.ls.my || l.next, price: l.ls.price || l.next, n: (l.ls.n || 0) + (l.ls.my ? 0 : 1) }); S.lotDemo = 'auto'; save(); render(); toast('Автоставка сохранена');
     },
     blitz() {
       ui.blitzLot = route().id;
@@ -2941,7 +2961,7 @@
   window.addEventListener('scroll', alignOpenRanges, { passive: true });
   document.addEventListener('scroll', placeTip, { passive: true, capture: true });
   window.addEventListener('hashchange', () => {
-    ui.modal = null; ui.lotFeedCount = 0; ui.resetScroll = true;
+    ui.modal = null; ui.lotFeedCount = 0; ui.autoOpen = false; ui.autoErr = ''; ui.resetScroll = true;
     ui.applied = null; ui.fTip = null; ui.bidArm = null; ui.blitzLot = null; ui.bidV = undefined; ui.bidErr = ''; ui.menu = false; ui.drawer = false; ui.toast = null; ui.photo = 0; ui.tab = 'desc'; ui.descOpen = false; ui.qty = 1; ui.lb = null; ui.crumbs = false; ui.revSort = 'new';
     ui.okAnim = null;
     if (route().name === 'checkout') { S.notice = null; ui.coStep = 1; }
@@ -2950,7 +2970,6 @@
   desktopLayout.addEventListener('change', () => {
     if (ui.modal?.filters) A.closeFilters();
     else if (ui.applied) A.fltApply();
-    else if (route().name === 'cart') render();
   });
   compactOrderFilters.addEventListener('change', () => {
     const search = document.getElementById('lkQ');
@@ -2980,7 +2999,7 @@
     if (m.type === 'mfm-lot') {
       const id = route().id; const a = byAny(id); if (a) {
         const p = a.price; const T = { live: {}, lead: { st: 'lead', my: p }, outbid: { st: 'outbid', my: p - 100 }, auto: { st: 'lead', my: p, auto: p + 500 }, won: { st: 'won', my: p }, lost: { st: 'lost', my: p - 100 }, reserve: { st: 'reserve', my: p }, ended: { st: 'ended' } };
-        S.lot = S.lot || {}; S.lot[id] = T[m.value]; S.lotDemo = m.value; ui.bidV = undefined; ui.bidErr = '';
+        S.lot = S.lot || {}; S.lot[id] = T[m.value]; S.lotDemo = m.value; ui.autoOpen = false; ui.autoErr = ''; ui.bidV = undefined; ui.bidErr = '';
         if (m.value === 'won') winLot(id, p); else if (S.won && S.won[id]) { delete S.won[id]; S.cart = S.cart.filter((c) => c.id !== id); }
         save(); render();
       }

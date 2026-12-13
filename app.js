@@ -1793,8 +1793,11 @@
     return `<article class="card purchase-tile${actions ? ' purchase-tile-has-action' : ''}" id="o${o.no}">
       <a class="purchase-tile-img${shown.length > 1 ? ' purchase-collage' : ''}" href="${url}" aria-label="${esc(first.title)}${o.lines.length > 1 ? ` и ещё ${o.lines.length - 1}` : ''}">${shown.map(line => `<img src="${byId(line.id).img}" alt="" loading="lazy">`).join('')}${extra ? `<span class="purchase-collage-more" aria-hidden="true">+${extra}</span>` : ''}</a>
       <div class="purchase-tile-info"><a class="h3 purchase-tile-link" href="${url}"><span>Заказ №${o.no}</span><span class="purchase-tile-header-total"><strong>${total}</strong>${ic('right', 16)}</span></a><p class="t12 c2">${dateOnly(o.createdAt)} · ${esc(s.name)}</p><div class="purchase-tile-product"><a href="${url}">${esc(first.title)}${o.lines.length > 1 ? ` и ещё ${o.lines.length - 1}` : ''}</a><span class="t12 c2">${count} шт.</span></div></div>
-      <div class="purchase-tile-status"><span class="ost ${st.c}">${st.t}</span><p class="c2">${esc(lkCardNote(o))}</p></div>
-      <div class="purchase-tile-actions"><strong>${total}</strong><div class="ord-ft">${actions}<a class="btn secondary purchase-detail-link" href="${url}">Подробнее</a></div></div>
+      <strong class="purchase-tile-price">${total}</strong>
+      <div class="purchase-tile-bottom">
+        <div class="purchase-tile-status"><span class="ost ${st.c}">${st.t}</span><p class="c2">${esc(lkCardNote(o))}</p></div>
+        <div class="ord-ft purchase-tile-actions">${actions}<a class="btn secondary purchase-detail-link" href="${url}">Подробнее</a></div>
+      </div>
     </article>`;
   }
   function pageLkOrders() {
@@ -1810,12 +1813,15 @@
     const payOpts = [['all', 'Оплата']].concat(Object.keys(PAYWAY).map((k) => [k, PAYWAY[k].title]));
     const dlOpts = [['all', 'Доставка']].concat(Object.keys(DELIVERY).map((k) => [k, DELIVERY[k].title]));
     const statusAndSort = `${dd('lkSt', f.st || 'all', stOpts, { aria: 'Статус' })}${dd('lkSort', f.sort || 'new', [['new', 'Сначала новые'], ['old', 'Сначала старые'], ['cheap', 'Сначала дешевле'], ['dear', 'Сначала дороже']], { aria: 'Сортировка' })}`;
+    const noMatches = all.length > 0 && list.length === 0;
+    if (!noMatches) delete ui.lkEmptyFiltersOpen;
+    const filtersOpen = noMatches ? (ui.lkEmptyFiltersOpen ?? true) : Boolean(ui.lkMoreFilters);
     return lkShell('orders', `<h1 class="h1" style="margin-bottom:12px">Покупки</h1>
       ${S.flags.minus ? `<div class="note warn" style="margin-bottom:12px">${ic('alert')}<div class="body">Баланс ниже нуля, поэтому контакты второй стороны и отзывы недоступны. Пополните баланс, чтобы вернуть их</div></div>` : ''}
       ${all.length ? `<div class="lk-bar lk-orders-bar"><div class="tabs-seg scroll-x">${tabs.map(([k, l, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="lkTab" data-v="${k}">${l} ${n}</button>`).join('')}</div></div>
-      <div class="lk-flt lk-flt-orders">
-        <div class="order-filters-main"><input class="inp lk-q" id="lkQ" placeholder="${orderSearchPlaceholder()}" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${compactOrderFilters.matches ? '' : statusAndSort}<button type="button" class="btn secondary order-filters-toggle" data-act="lkMoreFilters" aria-expanded="${Boolean(ui.lkMoreFilters)}" aria-controls="order-extra-filters">${compactOrderFilters.matches ? 'Фильтры' : 'Ещё фильтры'}${ic('down', 16)}</button></div>
-        <div class="order-filters-extra" id="order-extra-filters"${ui.lkMoreFilters ? '' : ' hidden'}>${compactOrderFilters.matches ? statusAndSort : ''}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${lkRange('orders', 'date', 'Дата заказа')}${lkRange('orders', 'price', 'Цена')}</div>
+      <div class="lk-flt lk-flt-orders"${noMatches ? ' data-no-matches' : ''}>
+        <div class="order-filters-main"><input class="inp lk-q" id="lkQ" placeholder="${orderSearchPlaceholder()}" aria-label="Поиск по заказам" value="${esc(ui.lkQ || '')}">${compactOrderFilters.matches ? '' : statusAndSort}<button type="button" class="btn secondary order-filters-toggle" data-act="lkMoreFilters" aria-expanded="${filtersOpen}" aria-controls="order-extra-filters">${compactOrderFilters.matches ? 'Фильтры' : 'Ещё фильтры'}${ic('down', 16)}</button></div>
+        <div class="order-filters-extra" id="order-extra-filters"${filtersOpen ? '' : ' hidden'}>${compactOrderFilters.matches ? statusAndSort : ''}${dd('lkPay', f.pay || 'all', payOpts, { aria: 'Способ оплаты' })}${dd('lkDl', f.dl || 'all', dlOpts, { aria: 'Доставка' })}${lkRange('orders', 'date', 'Дата заказа')}${lkRange('orders', 'price', 'Цена')}</div>
       </div>
       ${list.length ? lkPage('orders', list, 6, lkCard) : `<div class="empty"><div class="ico">${ic('search', 28)}</div><p class="h3">Заказов не найдено</p><p class="c2">Измените поиск или фильтры</p><button class="btn secondary" data-act="lkReset">Сбросить фильтры</button></div>`}`
         : `<div class="empty"><div class="ico">${ic('cart', 28)}</div><p class="h3">Пока нет покупок</p><p class="c2" style="margin:4px 0 16px">Здесь появятся ваши заказы, оплата и чеки</p><a class="btn primary" href="#/catalog">Перейти в каталог</a></div>`}`);
@@ -2366,9 +2372,11 @@
     safePay() { lkPatch(ui.modal.pay, { st: 'paid', left: 120 }); ui.modal = null; render(); toast('Заказ оплачен, деньги у сервиса'); },
     lkReset() { ui.lkQ = ''; ui.lkTab = 'all'; delete ui.lkFilters?.orders; render(); document.getElementById('lkQ')?.focus(); },
     lkMoreFilters(el) {
-      ui.lkMoreFilters = !ui.lkMoreFilters;
-      el.setAttribute('aria-expanded', String(ui.lkMoreFilters));
-      document.getElementById('order-extra-filters').hidden = !ui.lkMoreFilters;
+      const open = el.getAttribute('aria-expanded') !== 'true';
+      if (el.closest('[data-no-matches]')) ui.lkEmptyFiltersOpen = open;
+      else ui.lkMoreFilters = open;
+      el.setAttribute('aria-expanded', String(open));
+      document.getElementById('order-extra-filters').hidden = !open;
     },
     lkTab(el) {
       ui.lkTab = el.dataset.v; setLkFilters('orders', {}); render();

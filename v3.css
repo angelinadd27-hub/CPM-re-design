@@ -828,8 +828,8 @@
 }
 /* Аукционы на телефоне: карточка 232 px, фото квадратное */
 @media (max-width: 639px) {
-  .band.first .scroller { grid-auto-columns: 232px; }
-  .band.first .pc-img { aspect-ratio: 1; }
+  .scroller.auction-feed { grid-auto-columns: 232px; }
+  .auction-feed .pc-img { aspect-ratio: 1; }
 }
 
 /* Телефон: блоки с фоном ближе к краю, 4 px. Текст, меню и закреплённые панели на обычных полях */
@@ -1269,7 +1269,6 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 }
 @media (max-width: 1023px) {
   .lot-p .pdp-side > * + * { margin-top: 16px; }
-  .lot-related .pc-sub { margin-bottom: 2px; }
   .lot-related .pc-city { display: inline; }
   body.has-sticky main:has(> .lot-p) { padding-bottom: 0; }
   body.has-sticky main:has(> .lot-p) + .ftr .ftr-end { padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
@@ -1284,11 +1283,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .lot-p .bid-f .hint { margin: 0; }
 .lot-p .bid-row input[aria-invalid="true"] { border-color: var(--border-danger); }
 .lot-related .sec-hd { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.lot-related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 1023px) { .lot-related-grid { gap: 8px; } }
-@media (max-width: 639px) {
-  .lot-related-grid { margin-inline: -12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-}
+.auction-feed { padding-bottom: 0; }
 
 /* Страница товара и выдача каталога */
 .purchase-item.page, .purchase-catalog.page { padding-block: 16px; }
@@ -1325,7 +1320,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
   .band .grid, .cat-layout .grid, .purchase-item .sec .grid { margin-inline: 0; gap: 8px; }
   .band .tiles { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; }
   .band .tiles > .tile:nth-child(n+9) { display: none; }
-  .band.first .scroller { grid-auto-columns: 258px; margin-inline: 0; padding-inline: 0; gap: 8px; }
+  .scroller.auction-feed { grid-auto-columns: 258px; margin-inline: 0; padding-inline: 0; gap: 8px; }
   .purchase-item .sec .grid > :nth-child(n+4) { display: none; }
 }
 @media (max-width: 639px) {
@@ -1576,8 +1571,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .bid-tile-spec dt { color: var(--text-2); }
 .bid-tile-spec dd { margin: 0; font-weight: 600; text-align: right; }
 .bid-tile-body .ord-ft { width: 100%; margin-top: auto; padding-top: 6px; }
-.pc-lot-city { display: none; }
-.lot-related .pc-lot-city { display: inline; }
+.pc-lot .pc-body { row-gap: 0; }
 .lot-related-grid, .grid:has(> .pc-lot):not(:has(> .pc:not(.pc-lot))) { grid-auto-rows: 1fr; }
 
 .track-row { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }

@@ -499,7 +499,7 @@
         <a href="#/lot/${a.id}" class="pc-link">
           <span class="pc-sub">${a.bids ? `${a.bids} ${plural(a.bids, 'ставка', 'ставки', 'ставок')}` : 'Ставок пока нет'}</span>
           <span class="pc-title">${esc(a.title)}</span>
-          <span class="pc-sn">${esc(s.name)}<span class="pc-lot-city">, г. ${esc(s.city)}</span></span>${sellerRate(s)}
+          ${sellerName(s)}${sellerRate(s)}
         </a>
       </div>
     </article>`;
@@ -546,7 +546,7 @@
       </div></section>
       <section class="band first"><div class="wrap">
         <div class="sec-hd"><h2 class="sec-t">Текущие аукционы</h2><a class="link row-l" href="#/catalog" data-act="tab" data-v="auc">Посмотреть все ${ic('right', 16)}</a></div>
-        <div class="scroller">${AUCTIONS.map(acard).join('')}</div>
+        <div class="scroller auction-feed">${AUCTIONS.map(acard).join('')}</div>
       </div></section>
       <section class="band white"><div class="wrap">
         <div class="sec-hd"><h2 class="sec-t">Популярные категории</h2><a class="link row-l" href="#/catalog" data-act="node" data-top="" data-v="">Посмотреть все ${ic('right', 16)}</a></div>
@@ -2053,9 +2053,11 @@
           <div class="tab-body">${body}</div>
         </div>
       </div>
-      ${others.length ? `<section class="sec lot-related" aria-labelledby="other-lots"><div class="sec-hd"><h2 class="h2" id="other-lots">Другие аукционы</h2></div><div class="lot-related-grid">${others.slice(0, ui.lotFeedCount || 6).map(acard).join('')}</div>${others.length > (ui.lotFeedCount || 6) ? '<button class="btn secondary lot-feed-next" data-act="lotFeedMore">Загрузить ещё аукционы</button>' : ''}</section>` : ''}
+      ${others.length ? `<section class="sec lot-related" aria-labelledby="other-lots"><div class="sec-hd"><h2 class="h2" id="other-lots">Другие аукционы</h2></div><div class="scroller auction-feed lot-related-grid">${others.slice(0, ui.lotFeedCount || LOT_FEED_INITIAL_COUNT).map(acard).join('')}</div>${others.length > (ui.lotFeedCount || LOT_FEED_INITIAL_COUNT) ? '<button class="btn secondary lot-feed-next" data-act="lotFeedMore">Загрузить ещё аукционы</button>' : ''}</section>` : ''}
     </div>`;
   }
+  const LOT_FEED_INITIAL_COUNT = 8;
+  const LOT_FEED_PAGE_SIZE = 6;
   const relatedLots = id => AUCTIONS.concat(FEED_LOTS).filter(a => a.id !== id);
   let feedObserver;
   function extendLotFeed() {
@@ -2064,10 +2066,12 @@
     if (!grid) return;
     const lots = relatedLots(route().id);
     const count = grid.childElementCount;
-    grid.insertAdjacentHTML('beforeend', lots.slice(count, count + 6).map(acard).join(''));
+    feedObserver?.disconnect();
+    grid.insertAdjacentHTML('beforeend', lots.slice(count, count + LOT_FEED_PAGE_SIZE).map(acard).join(''));
     ui.lotFeedCount = grid.childElementCount;
     typo(grid); tick();
-    if (ui.lotFeedCount >= lots.length) { feedObserver?.disconnect(); next.remove(); }
+    if (ui.lotFeedCount >= lots.length) next.remove();
+    else feedObserver?.observe(grid.lastElementChild);
   }
   function lotSticky(a) {
     const l = lotInfo(a);
@@ -2266,7 +2270,7 @@
       const next = appEl.querySelector('.lot-feed-next');
       if (next && 'IntersectionObserver' in window) {
         feedObserver = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) extendLotFeed(); }, { rootMargin: '240px' });
-        feedObserver.observe(next);
+        feedObserver.observe(next.previousElementSibling.lastElementChild);
       }
       appEl.querySelector('#bid-history')?.addEventListener('beforetoggle', (ev) => { if (ev.newState === 'open') positionBidHistory(); });
     }

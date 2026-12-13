@@ -1876,6 +1876,11 @@
   function lkModals() {
     const m = ui.modal; if (!m) return '';
     const wrap = (title, body, foot, label) => `<div class="scrim" data-act="closeModal"><div class="modal lk-modal" role="dialog" aria-modal="true" aria-label="${esc(label || title)}" data-stop><div class="modal-hd"><span class="h3">${esc(title)}</span><button class="icon-btn" data-act="closeModal" aria-label="Закрыть">${ic('x')}</button></div><div class="modal-bd stack-12">${body}</div>${foot ? `<div class="modal-ft">${foot}</div>` : ''}</div></div>`;
+    if (m.auctionConfirm) {
+      const a = byAny(route().id);
+      const { title, body, actions } = auctionConfirmation(a, lotInfo(a));
+      return wrap(title, body, actions);
+    }
     if (m.pay && orderSafe(lkGet(m.pay))) {
       const o = lkGet(m.pay);
       return wrap(`Оплата заказа №${o.no}`, `<div class="reqs"><div class="req"><span class="c2">Товары и доставка</span><span class="req-v sb">${fmt(lkTotal(o) - lkFee(o))}</span></div><div class="req"><span class="c2">Безопасная сделка ×${o.lines.reduce((a, l) => a + l.qty, 0)}</span><span class="req-v sb">${fmt(lkFee(o))}</span></div></div><div class="note ok">${ic('shield')}<div class="body">Деньги хранятся у нас, пока вы не получите заказ. Чек загружать не нужно</div></div>`, `<button class="btn primary lg block" data-act="safePay">Оплатить ${fmt(lkTotal(o))}</button>`);
@@ -1983,6 +1988,22 @@
     return `<div class="wrap page"><section class="card row"><span class="ava" aria-hidden="true">U</span><h1 class="h1">${name || 'Участник торгов'}</h1></section></div>`;
   }
   const isOwnLot = (a) => role() === 'seller' && a.seller === OWN_SELLER;
+  function auctionConfirmation(a, l) {
+    const blitz = ui.blitzLot === a.id;
+    const arm = blitz ? l.x.blitz : ui.bidArm;
+    const title = blitz ? 'Подтвердите покупку по блиц-цене' : 'Подтвердите ставку';
+    const body = `<p class="bid-arm-a">${fmt(arm)}</p>
+            <p class="bid-arm-s">${blitz ? 'Торги завершатся, а лот появится в вашей корзине. На оформление заказа будет 48 часов' : `${l.bids ? `Текущая ставка ${fmt(l.price)}` : `Стартовая цена ${fmt(l.price)}`}. Отменить ставку нельзя`}</p>
+            ${!blitz && l.ls.st === 'lead' ? `<p class="bid-arm-w">${ic('info', 16)}<span>Ваша ставка уже лидирует</span></p>` : ''}${!blitz && arm >= l.price * 3 ? `<p class="bid-arm-w bad">${ic('alert', 16)}<span>Это в ${Math.floor(arm / l.price)} ${plural(Math.floor(arm / l.price), 'раз', 'раза', 'раз')} больше текущей ставки</span></p>` : ''}`;
+    const actions = `<button class="btn primary lg block" id="bidOk" data-act="${blitz ? 'blitzDo' : 'bidDo'}">${blitz ? 'Подтвердить покупку' : 'Подтвердить ставку'}</button>
+            <button class="linkbtn bid-arm-e" data-act="auctionBack">${blitz ? 'Отмена' : 'Изменить сумму'}</button>`;
+    return { title, body, actions };
+  }
+  function showAuctionConfirmation() {
+    ui.modal = S.flags.auctionConfirmPopup ? { auctionConfirm: true } : null;
+    render();
+    document.getElementById('bidOk')?.focus();
+  }
   function bidPanel(a) {
     const l = lotInfo(a); const s = SELLERS[a.seller]; const x = l.x; const ls = l.ls; const own = isOwnLot(a);
     const urgent = l.end - Date.now() <= URGENT_MS;
@@ -2010,16 +2031,8 @@
       const stopAuto = isAuth() && ls.auto ? `<div class="bid-auto-stop"><button type="button" class="linkbtn" data-act="autoStop" aria-describedby="auto-stop-hint">Отключить автоставку</button><p id="auto-stop-hint" class="t12 c2">Уже сделанная ставка останется в торгах</p></div>` : '';
       if (S.flags.minus && isAuth()) form = `<div class="note bad">${ic('alert')}<div class="body">Баланс ниже нуля. Пополните его, чтобы участвовать в торгах</div></div>${stopAuto}`;
       else {
-        const blitz = isAuth() && ui.blitzLot === a.id && x.blitz;
-        const arm = blitz || ui.bidArm; const lead = ls.st === 'lead';
-        form = arm ? `<div class="bid-arm">
-            <p class="bid-arm-l">${blitz ? 'Подтвердите покупку по блиц-цене' : 'Подтвердите ставку'}</p>
-            <p class="bid-arm-a">${fmt(arm)}</p>
-            <p class="bid-arm-s">${blitz ? 'Торги завершатся, а лот появится в вашей корзине. На оформление заказа будет 48 часов' : `${l.bids ? `Текущая ставка ${fmt(l.price)}` : `Стартовая цена ${fmt(l.price)}`}. Отменить ставку нельзя`}</p>
-            ${!blitz && lead ? `<p class="bid-arm-w">${ic('info', 16)}<span>Ваша ставка уже лидирует</span></p>` : ''}${!blitz && arm >= l.price * 3 ? `<p class="bid-arm-w bad">${ic('alert', 16)}<span>Это в ${Math.floor(arm / l.price)} ${plural(Math.floor(arm / l.price), 'раз', 'раза', 'раз')} больше текущей ставки</span></p>` : ''}
-            <button class="btn primary lg block" id="bidOk" data-act="${blitz ? 'blitzDo' : 'bidDo'}">${blitz ? 'Подтвердить покупку' : 'Подтвердить ставку'}</button>
-            <button class="linkbtn bid-arm-e" data-act="${blitz ? 'blitzBack' : 'bidBack'}">${blitz ? 'Отмена' : 'Изменить сумму'}</button>
-          </div>`
+        const confirm = !S.flags.auctionConfirmPopup && (ui.bidArm || ui.blitzLot === a.id) ? auctionConfirmation(a, l) : null;
+        form = confirm ? `<div class="bid-arm"><p class="bid-arm-l">${confirm.title}</p>${confirm.body}${confirm.actions}</div>`
           : `<div class="bid-f"><label class="lbl" for="bidI">Ваша ставка, ₽</label><div class="bid-row"><input class="inp" id="bidI" aria-invalid="${!!ui.bidErr}" inputmode="numeric" value="${esc(ui.bidV !== undefined ? ui.bidV : l.next)}"><button class="btn primary" data-act="${isAuth() ? 'bidGo' : 'loginFor'}" ${isAuth() ? '' : 'data-text="Войдите, чтобы сделать ставку"'}>Сделать ставку</button></div>
           ${ui.bidErr ? `<p class="err-t" role="alert">${ic('alert', 14)}<span>${esc(ui.bidErr)}</span></p>` : `<p class="hint">Минимум ${fmt(l.next)} · шаг ${fmt(l.step)}</p>`}</div>
           ${isAuth() ? `<button class="linkbtn" data-act="autoT" aria-expanded="${!!ui.autoOpen}">Автоставка ${ic(ui.autoOpen ? 'up' : 'down', 16)}</button>
@@ -2194,7 +2207,7 @@
     typo(ovEl);
     const nw = ovEl.querySelector('.modal-bd, .drawer-bd'); if (nw) nw.scrollTop = top;
     document.body.classList.toggle('lock', !!(ui.drawer || ui.modal || ui.lb !== null));
-    appEl.inert = !!(ui.modal?.filters || ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute');
+    appEl.inert = !!(ui.modal?.auctionConfirm || ui.modal?.filters || ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute');
   }
   function toast(text, href, label, act) {
     ui.toast = { text, href, label, act }; overlay();
@@ -2462,7 +2475,12 @@
       if (k === 'dropLot') { S.cart = S.cart.filter((c) => c.id !== m.id); delete S.won[m.id]; save(); toast('Вы отказались от лота'); }
       ui.modal = null; render();
     },
-    bidBack() { ui.bidArm = null; render(); },
+    auctionBack() {
+      const blitz = !!ui.blitzLot;
+      ui.modal = null; ui.bidArm = null; ui.blitzLot = null;
+      render();
+      document.querySelector(blitz ? '[data-act="blitz"]' : '#bidI')?.focus();
+    },
     dlOpen(el) { ui.dlNew = null; ui.modal = { dl: +el.dataset.no }; overlay(); },
     dlSend() { lkPatch(ui.modal.dl, { dlReq: true }); ui.modal = null; render(); toast('Запрос отправлен продавцу'); },
     revOpen(el) { ui.rv = {}; ui.modal = { rev: +el.dataset.no }; overlay(); },
@@ -2480,10 +2498,12 @@
       else if (v > MAX_BET) ui.bidErr = `Ставка должна быть не больше ${fmt(MAX_BET)}`;
       if (ui.bidErr) { render(); return; }
       if (S.flags.noEmail) { ui.mailSent = false; ui.mailErr = ''; ui.mailValue = ''; ui.modal = { mail: v }; overlay(); return; }
-      ui.bidArm = v; render(); const c = document.getElementById('bidOk'); if (c) c.focus();
+      ui.bidArm = v; showAuctionConfirmation();
     },
     bidDo() {
       const a = byAny(route().id); const ls = (S.lot || {})[a.id] || {}; const v = ui.bidArm;
+      if (!v || !isAuth() || S.flags.minus || isOwnLot(a) || lotInfo(a).over) return A.auctionBack();
+      ui.modal = null;
       S.lot = S.lot || {}; S.lot[a.id] = Object.assign({}, ls, { st: 'lead', my: v, price: v, n: (ls.n || 0) + 1 }); S.lotDemo = 'lead';
       ui.bidArm = null; ui.bidV = undefined; save(); render(); toast('Ваша ставка учтена');
     },
@@ -2511,18 +2531,12 @@
     },
     blitz() {
       ui.blitzLot = route().id;
-      render();
-      document.getElementById('bidOk')?.focus();
-    },
-    blitzBack() {
-      ui.blitzLot = null;
-      render();
-      document.querySelector('[data-act="blitz"]')?.focus();
+      showAuctionConfirmation();
     },
     blitzDo() {
       const a = byAny(route().id);
       if (!a || ui.blitzLot !== a.id) return;
-      ui.blitzLot = null;
+      ui.blitzLot = null; ui.modal = null;
       const lot = lotInfo(a);
       if (!isAuth() || S.flags.minus || isOwnLot(a) || lot.over || !lot.x.blitz) { render(); return; }
       const price = lot.x.blitz;
@@ -2535,7 +2549,7 @@
     mailDo() {
       const v = (document.getElementById('mailCode').value || '').trim();
       if (v !== '1234') { ui.mailValue = v; ui.mailErr = 'Неверный код'; overlay(); return; }
-      const amt = ui.modal.mail; S.flags.noEmail = false; ui.mailErr = ''; ui.modal = null; ui.bidArm = amt; save(); render(); toast('Почта подтверждена');
+      const amt = ui.modal.mail; S.flags.noEmail = false; ui.mailErr = ''; ui.bidArm = amt; save(); toast('Почта подтверждена'); showAuctionConfirmation();
     },
     wonGo(el) { winLot(el.dataset.id, +el.dataset.p); save(); go('#/cart'); },
     bidTab(el) { ui.bidTab = el.dataset.v; setLkFilters('auctions', {}); render(); },
@@ -2550,6 +2564,7 @@
     loginFor(el) { ui.modal = { login: el.dataset.text }; overlay(); },
     closeModal() {
       const m = ui.modal;
+      if (m?.auctionConfirm) return A.auctionBack();
       ui.modal = null; overlay();
       const origin = m?.report ? 'report' : m?.dispute ? 'disputeView' : m?.cfm === 'openDispute' ? 'cfm' : '';
       if (origin) appEl.querySelector(`[data-act="${origin}"]${origin === 'cfm' ? '[data-k="openDispute"]' : ''}`)?.focus({ preventScroll: true });
@@ -2940,7 +2955,7 @@
       }
     }
     if (ev.key === 'Escape' && ui.modal?.filters) { A.closeFilters(); return; }
-    if (ev.key === 'Escape' && (ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute')) { A.closeModal(); return; }
+    if (ev.key === 'Escape' && (ui.modal?.auctionConfirm || ui.modal?.report || ui.modal?.dispute || ui.modal?.cfm === 'openDispute')) { A.closeModal(); return; }
     if (ev.key === 'Escape') {
       appEl.querySelectorAll('.bdg.tip-open').forEach(button => { button.classList.remove('tip-open'); button.blur(); });
       document.querySelectorAll('.lk-range[open]').forEach(range => {
@@ -2996,6 +3011,12 @@
     }
     if (m.type === 'mfm-flag') {
       if (m.key === 'role') setRole(m.value); else S.flags[m.key] = m.value;
+      if (m.key === 'auctionConfirmPopup' && (ui.bidArm || ui.blitzLot)) {
+        save(); showAuctionConfirmation(); return;
+      }
+      if (['role', 'minus', 'noEmail'].includes(m.key) && (ui.bidArm || ui.blitzLot)) {
+        ui.modal = null; ui.bidArm = null; ui.blitzLot = null;
+      }
       if (m.key === 'itemOut' && m.value && !S.cart.some((c) => c.id === 'trukk')) S.cart.push({ id: 'trukk', qty: 1, on: true });
       if (m.key === 'partial' && m.value) { const c = inCart('strudd'); if (c) c.qty = Math.max(c.qty, 2); else S.cart.push({ id: 'strudd', qty: 2, on: true }); }
       if (m.key === 'minSum' && m.value) S.cart = [{ id: 'lutazy', qty: 1, on: true }];
@@ -3004,6 +3025,7 @@
     }
     if (m.type === 'mfm-lot') {
       const id = route().id; const a = byAny(id); if (a) {
+        ui.modal = null; ui.bidArm = null; ui.blitzLot = null;
         const p = a.price; const T = { live: {}, lead: { st: 'lead', my: p }, outbid: { st: 'outbid', my: p - 100 }, auto: { st: 'lead', my: p, auto: p + 500 }, won: { st: 'won', my: p }, lost: { st: 'lost', my: p - 100 }, reserve: { st: 'reserve', my: p }, ended: { st: 'ended' } };
         S.lot = S.lot || {}; S.lot[id] = T[m.value]; S.lotDemo = m.value; ui.autoOpen = false; ui.autoErr = ''; ui.bidV = undefined; ui.bidErr = '';
         if (m.value === 'won') winLot(id, p); else if (S.won && S.won[id]) { delete S.won[id]; S.cart = S.cart.filter((c) => c.id !== id); }

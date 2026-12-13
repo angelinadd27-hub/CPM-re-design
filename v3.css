@@ -638,9 +638,6 @@
 .band .sec-hd:has(> .row-l) { column-gap: 0; }
 .band .sec-hd > .row-l { flex: none; margin-right: 0; }
 .band .sec-t + .how { margin-top: 16px; }
-@media (max-width: 767px) {
-  .band .sec-t:has(+ .how) { margin-inline: calc(4px - var(--gutter)); }
-}
 @media (min-width: 768px) {
   .band .wrap-hd .tabs-seg { border: 1px solid var(--border-strong); }
 }
@@ -1324,7 +1321,8 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
   .purchase-item .sec .grid > :nth-child(n+4) { display: none; }
 }
 @media (max-width: 639px) {
-  .band .comm > div { margin-inline: calc(4px - var(--gutter)); }
+  .band .comm > div { margin-inline-end: calc(4px - var(--gutter)); }
+  .band .comm-l { margin-inline-start: calc(4px - var(--gutter)); }
   .purchase-item .sec-hd { column-gap: 0; }
   .purchase-item .gal { margin-inline: calc(4px - var(--gutter)); }
   .purchase-item .gal-thumbs { padding-inline: 0; }

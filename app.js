@@ -1227,7 +1227,10 @@
     const pay = selectedPay(g);
     const openC = ui.opened['c' + g.sid];
     return `<div class="pay-b">
-      <div class="pay-hd">${n > 1 ? `<div class="so-items">${g.lines.slice(0, 3).map((l) => `<img src="${l.item.img}" alt="${esc(l.item.title)}">`).join('')}</div>` : ''}<div style="min-width:0"><p class="sb">${n > 1 ? `Заказ ${i + 1} из ${n}: ` : ''}${esc(s.name)}</p><p class="c2">${g.lines.reduce((a, l) => a + l.qty, 0)} шт. на ${fmt(total)}</p></div></div>
+      ${n > 1 ? `<div class="pay-hd">
+        <div class="so-items">${g.lines.slice(0, 3).map((l) => `<img src="${l.item.img}" alt="${esc(l.item.title)}">`).join('')}</div>
+        <div style="min-width:0"><p class="sb">Заказ ${i + 1} из ${n}: ${esc(s.name)}</p><p class="c2">${g.lines.reduce((a, l) => a + l.qty, 0)} шт. на ${fmt(total)}</p></div>
+      </div>` : ''}
       <div class="opt-list two-col" role="radiogroup" aria-label="Способ оплаты">
         ${payOpts.map((p) => { const P = PAYWAY[p]; const on = pay === p; return `<label class="opt ${on ? 'on' : ''}"><input type="radio" name="pay-${g.sid}" data-act-chg="pay" data-s="${g.sid}" value="${p}" ${on ? 'checked' : ''}><span class="dot"></span><span class="main"><span class="sb" style="display:block">${P.title}</span><span class="t12 c3" style="display:block">${P.note}</span></span></label>`; }).join('')}
       </div>

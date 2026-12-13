@@ -1383,10 +1383,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 
 .lk-flt .lk-range { position: relative; min-width: 0; }
 .lk-range summary { list-style: none; cursor: pointer; }
-.lk-range summary[data-applied] { height: auto; min-height: var(--h-md); padding-block: 4px; white-space: normal; }
-.lk-range summary[data-applied] .dd-v { min-width: 0; overflow: visible; text-align: left; overflow-wrap: anywhere; }
 .lk-range summary[data-applied] .i { flex: none; }
-.lk-range-label { display: block; color: var(--text-2); font-size: 12px; line-height: 16px; }
 .lk-range summary::-webkit-details-marker { display: none; }
 .lk-range[open] summary .i { transform: rotate(180deg); }
 .lk-range-box {
@@ -1438,14 +1435,24 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
 .order-filters-main .lk-q { grid-column: auto; min-width: 0; text-overflow: ellipsis; }
 .order-filters-extra { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .order-filters-extra[hidden] { display: none; }
+/* A selected range keeps its label on one line. The controls wrap as a group when needed. */
+.order-filters-extra:not([hidden]):has([data-applied]), .lk-flt-bids:has([data-applied]) { display: flex; flex-wrap: wrap; }
+.order-filters-extra:has([data-applied]) > * { flex: 1 1 calc((100% - 24px) / 4); }
+.lk-flt-bids:has([data-applied]) > * { flex: 1 1 calc((100% - 16px) / 3); }
+.lk-flt .lk-range:has([data-applied]) { min-width: auto; max-width: 100%; }
 .order-filters-toggle { gap: 4px; white-space: nowrap; }
 .order-filters-toggle[aria-expanded="true"] .i { transform: rotate(180deg); }
 .order-filters-main .dd:last-of-type .dd-menu { right: 0; left: auto; }
 @media (max-width: 639px) {
   .order-filters-main { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
   .order-filters-extra { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .order-filters-extra:has([data-applied]) > * { flex-basis: calc((100% - 4px) / 2); }
   .order-filters-toggle { padding-inline: 8px; }
 
+}
+@media (max-width: 479px) {
+  .lk-flt-bids:has([data-applied]) > * { flex-basis: calc((100% - 8px) / 2); }
+  .lk-flt-bids:has([data-applied]) > .dd { flex-basis: 100%; }
 }
 .lk-orders-bar .tabs-seg { min-width: 0; }
 

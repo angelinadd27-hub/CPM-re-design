@@ -1564,10 +1564,9 @@
     if (!from) return to ? (date ? 'по ' : 'до ') + format(to) : '';
     if (!to) return (date ? 'с ' : 'от ') + format(from);
     if (from === to) return format(from);
-    if (!date) return format(from).replace(/ ₽$/, '') + ' – ' + format(to);
+    if (!date) return format(from) + ' — ' + format(to);
     const start = format(from), end = format(to);
-    if (from.slice(0, 7) === to.slice(0, 7)) return start.slice(0, 2) + '–' + end;
-    return (from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, 5) : start) + ' – ' + end;
+    return (from.slice(0, 4) === to.slice(0, 4) ? start.slice(0, 5) : start) + '–' + end;
   }
   function lkRange(section, key, title) {
     const [from = '', to = ''] = lkFilters(section)[key] || [];
@@ -1578,7 +1577,7 @@
       <div class="lk-calendar-head"><button class="icon-btn" type="button" data-lk-month="-1" aria-label="Предыдущий месяц">${ic('left', 16)}</button><strong data-lk-month-label aria-live="polite"></strong><button class="icon-btn" type="button" data-lk-month="1" aria-label="Следующий месяц">${ic('right', 16)}</button></div>
       <div class="lk-calendar-week" aria-hidden="true">${['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(label => `<span>${label}</span>`).join('')}</div><div class="lk-calendar-days"></div></div>`
       : `<div class="lk-range-fields"><label class="fld"><span class="lbl">От, ₽</span><input class="inp" type="number" name="from" min="0" value="${esc(from)}"></label><label class="fld"><span class="lbl">До, ₽</span><input class="inp" type="number" name="to" min="0" value="${esc(to)}"></label></div>`;
-    return `<details class="lk-range" name="lk-${section}-range" id="${id}"><summary class="dd-btn"${value ? ` data-applied aria-label="${title}, ${esc(value)}"` : ''}><span class="dd-v">${value ? `<span class="lk-range-label">${title}</span>${esc(value)}` : title}</span>${ic('down', 16)}</summary>
+    return `<details class="lk-range" name="lk-${section}-range" id="${id}"><summary class="dd-btn"${value ? ` data-applied aria-label="${title}, ${esc(value)}" title="${esc(value)}"` : ''}><span class="dd-v">${esc(value || title)}</span>${ic('down', 16)}</summary>
       <form class="lk-range-box" data-form="lkRange" data-section="${section}" data-key="${key}">${fields}
       <div class="between"><button class="btn ghost" type="button" data-act="lkRangeReset" data-section="${section}" data-key="${key}">Сбросить</button><button class="btn primary" type="submit">Применить</button></div></form></details>`;
   }

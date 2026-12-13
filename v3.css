@@ -1309,6 +1309,7 @@ body:has(.cart-page, .focus-page, .success-wrap) .toast :is(a, button.tl) { text
   .purchase-catalog .h1 { font-size: 28px; line-height: 36px; }
   .band .grid, .cat-layout .grid, .purchase-item .sec .grid { margin-inline: 0; gap: 8px; }
   .band .tiles { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; }
+  .band .tiles > .tile:nth-child(n+9) { display: none; }
   .band.first .scroller { grid-auto-columns: 258px; margin-inline: 0; padding-inline: 0; gap: 8px; }
   .purchase-item .sec .grid > :nth-child(n+4) { display: none; }
 }
